@@ -12,8 +12,12 @@
 use open20\amos\admin\AmosAdmin;
 use open20\amos\admin\models\UserProfile;
 use open20\amos\admin\widgets\UserCardWidget;
+use open20\amos\core\helpers\Html;
+use open20\amos\core\icons\AmosIcons;
+use open20\amos\core\module\BaseAmosModule;
 use open20\amos\core\user\User;
 use open20\amos\core\views\AmosGridView;
+use open20\amos\core\views\DataProviderView;
 use open20\amos\organizzazioni\controllers\ProfiloController;
 use open20\amos\organizzazioni\Module;
 use open20\amos\organizzazioni\widgets\OrganizationsMembersWidget;
@@ -109,13 +113,37 @@ $isUpdate = (isset($isUpdate) ? $isUpdate : false);
         ?>
         
         <div class="col-xs-12">
-        <?= AmosGridView::widget([
-            'dataProvider' => new ActiveDataProvider([
-                'query' => $appController->getOrganizationEmployeesQuery($model, false)
-            ]),
-            'columns' => $columns
-        ])
-        ?>
+        	<?php
+        	if($organizzazioniModule->employeesListView == "icon"){
+        	    $iconView = '@vendor/open20/amos-organizzazioni/src/views/profilo/icon_contacts';
+        	    $icon = [
+        	        'name' => 'icon',
+        	        'label' => BaseAmosModule::t('amoscore', '{iconaElenco}' . Html::tag('p', BaseAmosModule::t('amoscore', 'Icone')), [
+        	            'iconaElenco' => AmosIcons::show('grid')
+        	        ]),
+        	        'url' => '?currentView=icon'
+        	    ];
+        	    echo DataProviderView::widget([
+        	        'dataProvider' => new ActiveDataProvider([
+        	            'query' => $appController->getOrganizationEmployeesQuery($model, false),
+        	            'pagination' => [
+        	                'pageSize' => 6,
+        	            ],
+        	        ]),
+        	        'currentView' => $icon,
+        	        'iconView' => [
+        	            'itemView' => $iconView
+        	        ],
+        	    ]);
+        	}else{
+        	    echo AmosGridView::widget([
+        	        'dataProvider' => new ActiveDataProvider([
+        	            'query' => $appController->getOrganizationEmployeesQuery($model, false)
+        	        ]),
+        	        'columns' => $columns
+        	    ]);
+        	}
+            ?>
         </div>
     <?php else: ?>
         <?php

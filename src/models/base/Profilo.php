@@ -15,10 +15,12 @@ use open20\amos\admin\AmosAdmin;
 use open20\amos\admin\models\UserProfile;
 use open20\amos\admin\utility\UserProfileUtility;
 use open20\amos\community\AmosCommunity;
+use open20\amos\community\models\CommunityInterface;
 use open20\amos\community\models\CommunityUserMm;
 use open20\amos\core\helpers\Html;
-use open20\amos\core\record\NetworkModel;
+use open20\amos\core\record\ContentModel;
 use open20\amos\organizzazioni\Module;
+use open20\amos\organizzazioni\models\ProfiloUserMm;
 use yii\helpers\ArrayHelper;
 
 /**
@@ -91,7 +93,7 @@ use yii\helpers\ArrayHelper;
  *
  * @package open20\amos\organizzazioni\models\base
  */
-abstract class Profilo extends NetworkModel
+abstract class Profilo extends ContentModel implements CommunityInterface
 {
     /**
      * @var Module $organizzazioniModule
@@ -493,5 +495,13 @@ abstract class Profilo extends NetworkModel
     public function getProfiloGroups()
     {
         return $this->hasMany($this->organizzazioniModule->model('ProfiloGroups'), ['id' => 'profilo_group_id'])->via('profiloGroupsMms');
+    }
+    
+    /**
+     * @return \yii\db\ActiveQuery
+     */
+    public function getProfiloServices()
+    {
+        return $this->hasMany(\open20\amos\organizzazioni\models\ProfiloServices::class, ['profilo_id' => 'id']);
     }
 }

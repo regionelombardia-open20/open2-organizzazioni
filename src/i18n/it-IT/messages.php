@@ -332,6 +332,7 @@ return [
     'Sei sicuro di voler cancellare questa azienda?' => 'Sei sicuro di voler cancellare questa azienda?',
     'Select/Choose' => 'Seleziona',
     '#choose...' => 'Seleziona...',
+    '#choose' => 'Seleziona',
     'Seleziona' => 'Seleziona',
     '#settings_general_title' => 'Informazioni generali',
     '#settings_receiver_title' => 'Modalità di pubblicazione',
@@ -426,6 +427,8 @@ return [
     "e scopri ora tutte le organizzazioni di " => "e scopri ora tutte le organizzazioni di ",
     "Non sono presenti organizzazioni" => "Non sono presenti organizzazioni",
     '#article_invitation' => 'alla',
-    "My organizations" => "Le mie organizzazioni"
-
+    "My organizations" => "Le mie organizzazioni",
+    '#confirm_exit_without_saving' => 'Cliccando su questo link le tue modifiche potrebbero essere perse, controllare di aver salvato tutti i dati.',
+    'Conferma' => 'Conferma',
+    '#user_profile_title {0}' => 'Visualizza il profilo di {0}',
 ];

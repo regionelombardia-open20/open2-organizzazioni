@@ -26,11 +26,12 @@ $moduleTag = Yii::$app->getModule('tag');
 
 
 $enableAutoOpenSearchPanel = !isset(\Yii::$app->params['enableAutoOpenSearchPanel']) || \Yii::$app->params['enableAutoOpenSearchPanel'] === true;
+$actionRoute = '/' . Module::getModuleName() . '/' . Yii::$app->controller->id . '/' . Yii::$app->controller->action->id;
 ?>
 <div class="<?= Yii::$app->controller->id ?>-search element-to-toggle" data-toggle-element="form-search">
 
     <?php $form = ActiveForm::begin([
-        'action' => Yii::$app->controller->action->id,
+        'action' => $actionRoute,
         'method' => 'get',
         'options' => [
             'class' => 'default-form'
@@ -75,7 +76,7 @@ $enableAutoOpenSearchPanel = !isset(\Yii::$app->params['enableAutoOpenSearchPane
 
     <div class="col-xs-12 m-b-20">
         <div class="pull-right">
-            <?= Html::resetButton(Module::tHtml('amosorganizzazioni', 'Reset'), ['class' => 'btn btn-secondary']) ?>
+            <?= Html::a(Module::tHtml('amosorganizzazioni', 'Reset'), [$actionRoute], ['class' => 'btn btn-secondary']) ?>
             <?= Html::submitButton(Module::tHtml('amosorganizzazioni', 'Search'), ['class' => 'btn btn-navigation-primary']) ?>
         </div>
     </div>

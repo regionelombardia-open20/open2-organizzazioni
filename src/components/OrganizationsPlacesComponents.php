@@ -11,114 +11,133 @@
 
 namespace open20\amos\organizzazioni\components;
 
+use open20\amos\core\components\PlacesComponents;
+use open20\amos\core\models\MapWidgetPlaces;
 use open20\amos\organizzazioni\models\OrganizationsPlaces;
 use open20\amos\organizzazioni\Module;
 use yii\base\InvalidConfigException;
 use yii\helpers\Json;
+use \Yii;
 
 /**
  * Class OrganizationsPlacesComponents
  * @package open20\amos\organizzazioni\components
  */
-class OrganizationsPlacesComponents
+class OrganizationsPlacesComponents extends PlacesComponents
 {
-    /**
-     * @param string $place_id
-     * @return bool|OrganizationsPlaces
-     * @throws \yii\base\InvalidConfigException
-     */
-    public static function getPlace($place_id)
-    {
+
+    public static function getPlace($place_id, $modelClass = MapWidgetPlaces::class) {
         if (!empty($place_id)) {
-            /** @var OrganizationsPlaces $model */
             $model = Module::instance()->createModel('OrganizationsPlaces')->className();
             $placeObj = $model::find()
                 ->where(["place_id" => $place_id])
                 ->one();
-
             return $placeObj;
         }
         return false;
     }
 
-    /**
-     * @param string $place_id
-     */
-    public static function checkPlace($place_id)
-    {
-        /*$placeObj = OrganizationsPlaces::find()
-            ->where(["place_id" => $place_id])
-            ->one();*/
-        $placeObj = self::getPlace($place_id);
+
+    public static function checkPlace($place_id, $modelClass = MapWidgetPlaces::class) {
+        $placeObj = self::getPlace($place_id, $modelClass);
         if (!$placeObj) {
-            self::getGoogleResponseByPlaceId($place_id, true);
+            return self::getGoogleResponseByPlaceId($place_id, true, false, false, $modelClass);
         }
+        return true;
     }
+
 
     /**
      * @param string $place_id
      * @param bool $trySave
+     * @param bool $returnAddress
+     * @param bool $formatted
+     * @param $modelClass
      * @return bool
      * @throws \yii\base\InvalidConfigException
      */
-    public static function getGoogleResponseByPlaceId($place_id, $trySave = false)
-    {
+    public static function getGoogleResponseByPlaceId($place_id, $trySave = true, $returnAddress = false, $formatted = false, $modelClass = MapWidgetPlaces::class) {
         //get the google place key
-        $googleMapsApiKey = null;
-        if (isset(\Yii::$app->params['google_places_api_key'])) {
-            $googleMapsApiKey = \Yii::$app->params['google_places_api_key'];
-        } else {
+        $googleMapsApiKey = self::getApiKey();
+
+        if (empty($googleMapsApiKey)) {
             throw new InvalidConfigException("Missing Google PLACE API key");
         }
 
+        $lang = substr(Yii::$app->language, 0, 2);
         $place_id = urlencode($place_id);
-        $UrlGeocoder = "https://maps.googleapis.com/maps/api/place/details/json?placeid=$place_id&key=$googleMapsApiKey";
-        $ResultGeocodingJson = file_get_contents($UrlGeocoder);
-        $ResultGeocoding = Json::decode($ResultGeocodingJson);
+        $UrlGeocoder = "https://places.googleapis.com/v1/places/$place_id?languageCode=$lang";
+        $client = new \yii\httpclient\Client([
+            'transport' => 'yii\httpclient\CurlTransport'
+        ]);
+        $response = $client->createRequest()
+            ->setMethod('GET')
+            ->setFormat(\yii\httpclient\Client::FORMAT_JSON)
+            ->setUrl($UrlGeocoder)
+            ->setHeaders([
+                "X-Goog-Api-Key" => $googleMapsApiKey,
+                "X-Goog-FieldMask" => "*",
+                'Referer' => \Yii::$app->params['platform']['frontendUrl'],
+            ])
+            ->send();
 
-        if ($ResultGeocoding && isset($ResultGeocoding['status'])) {
-            if ($ResultGeocoding['status'] == 'OK') {
-                if ($trySave) {
-                    self::saveOrganizationPlace($place_id, $ResultGeocoding, 'place');
+        if ($response->isOk) {
+            $ResultGeocoding = $response->getData();
+            if ($trySave) {
+                self::saveOrganizationPlace($place_id, $ResultGeocoding, 'place', $modelClass);
+            }
+            if ($returnAddress) {
+                if ($formatted) {
+                    return $ResultGeocoding['formattedAddress'];
+                } else {
+                    return $ResultGeocoding['adrFormatAddress'];
                 }
-
+            } else {
                 return $place_id;
             }
+        } else {
+            \Yii::getLogger()->log(print_r($response, 1), \yii\log\Logger::LEVEL_ERROR);
         }
 
         return false;
     }
 
-    /**
-     * @param string $geocodeString
-     * @param bool $trySave
-     * @return bool
-     * @throws \yii\base\InvalidConfigException
-     */
-    public static function getGoogleResponseByGeocodeString($geocodeString, $trySave = false)
-    {
+    public static function getGoogleResponseByPlaceIdLatLong($place_id, $trySave = true, $modelClass = MapWidgetPlaces::class) {
         //get the google place key
-        $googleMapsApiKey = null;
-        if (isset(\Yii::$app->params['google_places_api_key'])) {
-            $googleMapsApiKey = \Yii::$app->params['google_places_api_key'];
-        } else {
-            throw new \yii\base\InvalidConfigException("Missing Google PLACE API key");
+        $googleMapsApiKey = self::getApiKey();
+
+        if (empty($googleMapsApiKey)) {
+            throw new InvalidConfigException("Missing Google PLACE API key");
         }
 
-        $GeoCoderParamsString = urlencode($geocodeString);
-        $UrlGeocoder = "https://maps.googleapis.com/maps/api/geocode/json?region=it&address=$GeoCoderParamsString&key=$googleMapsApiKey";
-        $ResultGeocodingJson = file_get_contents($UrlGeocoder);
-        $ResultGeocoding = Json::decode($ResultGeocodingJson);
-        if ($ResultGeocoding && isset($ResultGeocoding['status'])) {
-            if ($ResultGeocoding['status'] == 'OK') {
-                $place_id = $ResultGeocoding['results'][0]['place_id'];
+        $lang = substr(Yii::$app->language, 0, 2);
+        $place_id = urlencode($place_id);
+        $UrlGeocoder = "https://places.googleapis.com/v1/places/$place_id?languageCode=$lang";
+        $client = new \yii\httpclient\Client([
+            'transport' => 'yii\httpclient\CurlTransport'
+        ]);
+        $response = $client->createRequest()
+            ->setMethod('GET')
+            ->setFormat(\yii\httpclient\Client::FORMAT_JSON)
+            ->setUrl($UrlGeocoder)
+            ->setHeaders([
+                "X-Goog-Api-Key" => $googleMapsApiKey,
+                "X-Goog-FieldMask" => "*",
+                'Referer' => \Yii::$app->params['platform']['frontendUrl'],
+            ])
+            ->send();
 
-                if ($trySave) {
-                    self::saveOrganizationPlace($place_id, $ResultGeocoding, 'geocode');
-                }
-
-                return $place_id;
+        if ($response->isOk) {
+            $ResultGeocoding = $response->getData();
+            if ($trySave) {
+                self::saveOrganizationPlace($place_id, $ResultGeocoding, 'place', $modelClass);
             }
+
+            if (!empty($ResultGeocoding['location'])) {
+                return [$ResultGeocoding['location']['latitude'], $ResultGeocoding['location']['longitude']];
+            }
+        } else {
+            \Yii::getLogger()->log(print_r($response, 1), \yii\log\Logger::LEVEL_ERROR);
         }
 
         return false;
@@ -173,6 +192,55 @@ class OrganizationsPlacesComponents
 
         return (count($GeoCoderParams) ? implode(", ", $GeoCoderParams) : "");
     }
+
+    public static function getGoogleResponseByGeocodeString($geocodeString, $trySave = false, $modelClass = MapWidgetPlaces::class) {
+        //get the google place key
+        $googleMapsApiKey = self::getApiKey();
+
+        if (empty($googleMapsApiKey)) {
+            throw new InvalidConfigException("Missing Google PLACE API key");
+        }
+
+        $UrlGeocoder = "https://places.googleapis.com/v1/places:searchText";
+
+        $client = new \yii\httpclient\Client([
+            'transport' => 'yii\httpclient\CurlTransport'
+        ]);
+
+        $response = $client->createRequest()
+            ->setMethod('POST')
+            ->setFormat(\yii\httpclient\Client::FORMAT_JSON)
+            ->setData([
+                "textQuery" => $geocodeString,
+            ])
+            ->setUrl($UrlGeocoder)
+            ->setHeaders([
+                "X-Goog-Api-Key" => $googleMapsApiKey,
+                "X-Goog-FieldMask" => "*",
+                'Referer' => \Yii::$app->params['platform']['frontendUrl'],
+            ])
+            ->send();
+
+        if ($response->isOk) {
+            $ResultGeocoding = $response->getData();
+            if (!empty($ResultGeocoding['places'])) {
+                $info = $ResultGeocoding['places'][0];
+                $place_id = $info['id'];
+
+                if ($trySave) {
+                    self::saveOrganizationPlace($place_id, $info, 'geocode', $modelClass);
+                }
+
+                return $place_id;
+            }
+        } else {
+            \Yii::getLogger()->log(print_r($response, 1), \yii\log\Logger::LEVEL_ERROR);
+        }
+
+        return false;
+    }
+
+
 
     /**
      * @param string $place_id

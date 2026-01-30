@@ -137,7 +137,7 @@ class Module
      * and the validator.
      * @var bool $enableConfirmUsersJoinRequests
      */
-    public $enableConfirmUsersJoinRequests = false;
+    public $enableConfirmUsersJoinRequests = true;
 
     /**
      * @var array $htmlMailSubject
@@ -324,6 +324,15 @@ class Module
      * @var array
      */
     public $allowedFileExtensions = ['csv', 'doc', 'docx', 'pdf', 'rtf', 'txt', 'xls', 'xlsx', 'png', 'jpg', 'gif', 'bmp', 'jpeg', 'ppt', 'pptx'];
+    
+    public $employeesListView = "grid"; // grid, icon
+    
+    /**
+     * If set to true it automatically associates the user in the network of 
+     * other users of the same company
+     * @var bool
+     */
+    public $automaticAddUserToNetwork = false;
     
     /**
      * @inheritdoc
@@ -533,10 +542,10 @@ class Module
                 } else {
                     // TODO mettere questo quando sarà finita la modifica per
                     // la conferma dell'invito da parte dell'utente invitato
-                    $org->status = ($this->enableConfirmUsersJoinRequests
+                   /* $org->status = ($this->enableConfirmUsersJoinRequests
                         ? $profiloUserMm::STATUS_WAITING_REQUEST_CONFIRM
-                        : $profiloUserMm::STATUS_WAITING_OK_USER);
-//                  $org->status = ($this->enableConfirmUsersJoinRequests ? $profiloUserMm::STATUS_WAITING_REQUEST_CONFIRM : $profiloUserMm::STATUS_ACTIVE);
+                        : $profiloUserMm::STATUS_WAITING_OK_USER); */
+                  $org->status = ($this->enableConfirmUsersJoinRequests ? $profiloUserMm::STATUS_WAITING_REQUEST_CONFIRM : $profiloUserMm::STATUS_ACTIVE);
                 }
 
                 return $org->save(false);

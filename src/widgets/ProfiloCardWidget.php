@@ -75,12 +75,13 @@ class ProfiloCardWidget extends Widget
     {
         $model = $this->model;
         $html = '';
-        $confirm = $this->getConfirm();
+        //$confirm = $this->getConfirm();
+        $confirm = '';
 
-        $defaultImageUrl = \Yii::$app->params['platform']['frontendUrl'] . '/img/img_default.jpg';
-        $url = $model->getModelImageUrl('square_small', false, $defaultImageUrl, $this->absoluteUrl);
+        $url = $model->getModelImageUrl('square_small', false, '/img/img_default.jpg', $this->absoluteUrl);
         $htmlOptions = [
             'class' => !empty($class) ? 'img-responsive ' . $class : 'img-responsive',
+            'style' => 'max-width:100px;',
             'alt' => $model->getAttributeLabel('logoOrganization')
         ];
 
@@ -98,8 +99,33 @@ class ProfiloCardWidget extends Widget
                 if ($this->absoluteUrl) {
                     $link = Yii::$app->getUrlManager()->createAbsoluteUrl($link);
                 }
+            } 
+            $modal = '';
+            $controller = Yii::$app->controller;
+            if($controller->action->id == 'update'){
+                $modal='
+                <!-- Modal -->
+                <div class="modal fade" id="myModal'.$model->id.'" tabindex="-1" role="dialog" aria-labelledby="myModalLabel'.$model->id.'">
+                  <div class="modal-dialog" role="document">
+                    <div class="modal-content">
+                      <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                        <h4 class="modal-title text-danger" id="myModalLabel'.$model->id.'">'.Module::t('amosorganizzazioni', 'Conferma').'</h4>
+                      </div>
+                      <div class="modal-body">
+                      '.Module::t('amosorganizzazioni','#confirm_exit_without_saving').'
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal"> '.BaseAmosModule::t('amoscore', 'Annulla').' </button>
+                        <a class="btn btn-primary" href="'.$link.'" title="'.$model->name.'">'.Module::t('amosorganizzazioni', 'Conferma').'</a>
+                      </div>
+                    </div>
+                  </div>
+                </div>';
+                $confirm = ['toggle' => 'modal', 'target' => '#myModal'.$model->id];
+                $link = '#';
             }
-            $html .= Html::a($img, $link, ['title' => $model->name, 'data' => $confirm]);
+            $html .=  $modal.  Html::a($img, $link, ['title' => $model->name, 'data' => $confirm]);
         } else {
             $img = Html::tag('div', $img, ['class' => 'container-round-img-sm']);
             $modals = JoinProfiloWidget::widget([

@@ -12,6 +12,7 @@
 use open20\amos\attachments\components\AttachmentsList;
 use open20\amos\core\forms\AccordionWidget;
 use open20\amos\core\forms\MapWidget;
+use open20\amos\core\forms\editors\maps\PlaceWidget;
 use open20\amos\core\helpers\Html;
 use open20\amos\core\icons\AmosIcons;
 use open20\amos\core\user\User;
@@ -19,15 +20,41 @@ use open20\amos\organizzazioni\assets\OrganizzazioniAsset;
 use open20\amos\organizzazioni\models\ProfiloSedi;
 use open20\amos\organizzazioni\Module;
 use open20\amos\organizzazioni\widgets\JoinProfiloWidget;
+use open20\amos\core\forms\ContextMenuWidget;
+use yii\helpers\Url;
 
 /**
  * @var yii\web\View $this
  * @var open20\amos\organizzazioni\models\Profilo $model
  */
 
+$mainLegalHeadquarter = $model->legalHeadquarter;
+if (!is_null($mainLegalHeadquarter)) {
+    $model->mainLegalHeadquarterAddress = $mainLegalHeadquarter->address;
+}
 $moduleL = \Yii::$app->getModule('layout');
 if (!empty($moduleL)) {
     OrganizzazioniAsset::register($this);
+}
+$mainOperativeHeadquarter = $model->operativeHeadquarter;
+if (!is_null($mainOperativeHeadquarter)) {
+    $model->mainOperativeHeadquarterAddress = $mainOperativeHeadquarter->address;
+}
+
+$rappresentanteLegale = $model->rappresentanteLegale;
+$referenteOperativo = $model->referenteOperativo;
+
+if($rappresentanteLegale){
+    $rappresentanteLegaleAvatar = $rappresentanteLegale->getAvatarUrl('table_small');
+    $rappresentanteLegaleAvatarAlt = strtoupper(substr($rappresentanteLegale->nome, 0, 1) . substr($rappresentanteLegale->cognome, 0, 1));
+    $rappresentanteLegaleTitle = $rappresentanteLegale->nomeCognome;
+
+}
+
+if($referenteOperativo){
+    $referenteOperativoAvatar = $referenteOperativo->getAvatarUrl('table_small');
+    $referenteOperativoAvatarAlt = strtoupper($referenteOperativo->nomeCognome);
+    $referenteOperativoTitle = $rappresentanteLegale->nomeCognome;
 }
 
 $jsReadMore = <<< JS
@@ -59,353 +86,479 @@ $loggedUserProfile = $loggedUser->userProfile;
 $legalHeadquarter = $model->legalHeadquarter;
 $hasLegalHeadquarter = !is_null($legalHeadquarter);
 
+if (!is_null($model->logoOrganization)) {
+    $url = $model->logoOrganization->getUrl('original', [
+        'class' => 'img-responsive'
+    ]);
+} else {
+    $url = '/img/img_default.jpg';
+}
+
+$classSectionSedi = ($organizzazioniModule->forceSameSede || !$hasLegalHeadquarter || $model->la_sede_legale_e_la_stessa_del) ? 'col-md-12' : 'col-md-6';
+
+/** temporaneo per escludere doppie informazioni tra scope e nuova view */
+\Yii::$app->params['disable_network_scope'] = true;
 
 ?>
 
 <div class="organizzazioni-view">
-
-    <div class="container">
-
-
-        <!-- new temp -->
-        <div class="row">
-            <div class="col-xs-12 actions m-b-30">
-                <?php if (!$organizzazioniModule->enableWorkflow || ($organizzazioniModule->enableWorkflow && ($model->status == $model->getValidatedStatus()))) : ?>
-                    <?php if (!$model->userIsEmployee($loggedUserId) && Yii::$app->user->can('ASSOCIATE_ORGANIZZAZIONI_TO_USER', ['model' => $loggedUserProfile])) : ?>
-
-                        <?= JoinProfiloWidget::widget([
+    <div class="info-view-header">
+        <div class="container">
+            <div class="row">
+                <?php if (isset(\Yii::$app->params['disable_network_scope']) && \Yii::$app->params['disable_network_scope'] == true) : ?>
+                    <div class="col-xs-12 m-b-25">
+                        <?php
+                        echo ContextMenuWidget::widget([
                             'model' => $model,
-                            'userId' => $loggedUserId,
-                            'btnClass' => 'btn btn-navigation-secondary',
-                            'customBtnLabel' => Module::t('amosorganizzazioni', '#ask_to_be_employee'),
-                        ]) ?>
+                            'actionModify' => "/organizzazioni/profilo/update?id=" . $model->id,
+                            'actionDelete' => "/organizzazioni/profilo/delete?id=" . $model->id,
+                            'layout' => '@vendor/open20/amos-layout/src/views/widgets/context_menu_widget_network_scope.php'
+                        ])
+                        ?>
+                    </div>
+                <?php endif; ?>
+                <div class="col-xs-12 col-sm-12 flexbox">
+                    <a class="cta-link-all" href="/organizzazioni/profilo/index">
+                        <span class="mdi mdi-arrow-left-circle-outline"></span> <?= Module::t('amosorganizzazioni', 'Tutte le organizzazioni') ?>
+                    </a>
+                    <?= $this->render("_link-to-community", ['organization' => $model]); ?>
+                </div>
+                <div class="col-xs-12 col-md-2">
+                    <?= Html::img($url, ['alt' => $imgTitle, 'class' => 'img-organizzazione img-responsive']) ?>
+                </div>
+                <div class="col-xs-12 col-md-10">
+                    <div class="title-btn-container">
+                        <h1><?= $model->name ?></h1>
+                        <?php if (!$organizzazioniModule->enableWorkflow || ($organizzazioniModule->enableWorkflow && ($model->status == $model->getValidatedStatus()))) : ?>
+                            <?php if (!$model->userIsEmployee($loggedUserId) && Yii::$app->user->can('ASSOCIATE_ORGANIZZAZIONI_TO_USER', ['model' => $loggedUserProfile])) : ?>
 
-                    <?php endif; ?>
-                <?php endif; ?>
-            </div>
-        </div>
-        <div class="row m-t-15">
-            <div class="col-xs-12 col-md-8">
-                <?php if (!empty($model->sito_web)) : ?>
-                    <?php $btnTitle = Module::t('amosorganizzazioni', '#visit_website_btn_title'); ?>
-                    <?= Html::a(
-                        AmosIcons::show('globe-alt') . ' ' . $model->sito_web,
-                        $model->sito_web,
-                        [
-                            'title' => $btnTitle,
-                            'class' => '',
-                            'target' => '_blank'
-                        ]
-                    ); ?>
-                <?php endif; ?>
-            </div>
-            <div class="col-xs-12 col-md-4">
-                <?php if ($organizzazioniModule->enableSocial) : ?>
+                                <?= JoinProfiloWidget::widget([
+                                    'model' => $model,
+                                    'userId' => $loggedUserId,
+                                    'btnClass' => 'btn btn-navigation-secondary',
+                                    'customBtnLabel' => Module::t('amosorganizzazioni', '#ask_to_be_employee'),
+                                ]) ?>
+
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
                     <?php
-                    AmosIcons::show('facebook-box') . Html::tag('span', $model->facebook);
-                    AmosIcons::show('twitter-box') . Html::tag('span', $model->twitter);
-                    AmosIcons::show('linkedin-box') . Html::tag('span', $model->linkedin);
+                    $profiloEntiTypeNotNull = (!is_null($model->profiloEntiType));
+                    $profiloTipoStrutturaNotNull = (!is_null($model->tipologia_struttura_id));
                     ?>
-                    <?= $accordionSocial ?>
-                <?php endif; ?>
-            </div>
-        </div>
-        <hr class="m-t-30 m-b-30 border-dotted" style="border-style:dotted">
-        <div class="row">
-            <div class="col-xs-12 col-md-4">
-                <div class="row">
-                    <div class="col-xs-12 info-label"><?= $model->getAttributeLabel('responsabile') ?></div>
-                    <div class="col-xs-12 info-value"><?= $model->responsabile ?></div>
-                </div>
-            </div>
-            <div class="col-xs-12 col-md-4">
-                <div class="row">
-                    <div class="col-xs-12 info-label">
-                        <?= $model->getAttributeLabel('rappresentante_legale') ?>
-                    </div>
-                    <?php if ($organizzazioniModule->enableRappresentanteLegaleText) : ?>
-                        <div class="col-xs-12 info-value"><?= !empty($model->rappresentante_legale_text) ? $model->rappresentante_legale_text : "" ?></div>
-                    <?php else : ?>
-                        <div class="col-xs-12 info-value"><?= !empty($model->rappresentanteLegale) ? $model->rappresentanteLegale->nomeCognome : "" ?></div>
+                    <!-- if without else because the entity type must be present -->
+                    <?php if ($profiloEntiTypeNotNull && ($organizzazioniModule->enableProfiloEntiType === true)) : ?>
+                        <?php if ($model->isMunicipality()) : ?>
+                            <div>
+                                <p class="lead"><span class="mdi mdi-domain"></span><strong><?= $model->getAttributeLabel('istat_code') ?>:</strong> <?= !empty($model->istat_code) ? $model->istat_code : '' ?></p>
+                            </div>
+                        <?php elseif ($model->isOtherEntity() && ($organizzazioniModule->enableTipologiaOrganizzazione === true)) : ?>
+                            <div>
+                                <p class="lead"><span class="mdi mdi-domain"></span><strong><?= $model->getAttributeLabel('tipologia_di_organizzazione') ?>:</strong> <?= !empty($model->tipologiaDiOrganizzazione) ? $model->tipologiaDiOrganizzazione->name : '-' ?></p>
+                            </div>
+                        <?php endif; ?>
+                    <?php elseif ($organizzazioniModule->enableTipologiaOrganizzazione === true) : ?>
+                        <div>
+                            <p class="lead"><span class="mdi mdi-domain"></span><strong><?= $model->getAttributeLabel('tipologia_di_organizzazione') ?>:</strong> <?= !empty($model->tipologiaDiOrganizzazione) ? $model->tipologiaDiOrganizzazione->name : '-' ?></p>
+                        </div>
+
+                    <?php endif; ?>
+                    <?php if ($organizzazioniModule->enableProfiloTipologiaStruttura === true) : ?>
+                        <div>
+                            <p class="lead"><span class="mdi mdi-domain"></span><strong><?= $model->getAttributeLabel('tipologia_struttura_id') ?>:</strong> <?= $profiloTipoStrutturaNotNull ? $model->tipologiaStruttura->name : '' ?></p>
+                        </div>
+
                     <?php endif; ?>
                 </div>
-            </div>
-            <div class="col-xs-12 col-md-4">
-                <div class="row">
-                    <div class="col-xs-12 info-label"><?= $model->getAttributeLabel('referente_operativo') ?></div>
-                    <div class="col-xs-12 info-value"><?= !empty($model->referenteOperativo) ? $model->referenteOperativo->nomeCognome : "" ?></div>
+                <div class="col-xs-12 col-md-12">
+
+
+                    <div class="row">
+                        <div class="col-xs-12 col-md-6">
+                            <p class="one-line-text"><strong><?= $model->getAttributeLabel('partita_iva') ?>:</strong> <?= ($model->partita_iva ? $model->partita_iva : '-') ?></p>
+                        </div>
+                        <div class="col-xs-12 col-md-6">
+                            <p class="one-line-text"><strong><?= $model->getAttributeLabel('codice_fiscale') ?>:</strong> <?= ($model->codice_fiscale ? $model->codice_fiscale : '-') ?></p>
+                        </div>
+                        <?php if ($organizzazioniModule->enableProfiloEntiType === true) : ?>
+                            <div class="col-xs-12 col-md-6">
+                                <p class="one-line-text"><strong><?= $model->getAttributeLabel('profilo_enti_type_id') ?>:</strong> <?= $profiloEntiTypeNotNull ? $model->profiloEntiType->name : '' ?></p>
+                            </div>
+                        <?php endif; ?>
+                        <?php if ($organizzazioniModule->enableUniqueSecretCodeForInvitation && Yii::$app->user->can('PROFILO_UPDATE', ['model' => $model])) : ?>
+                            <div class="col-xs-12 col-md-6">
+                                <p class="one-line-text"><strong><?= $model->getAttributeLabel('unique_secret_code') ?>:</strong> <?= $model->unique_secret_code ?></p>
+                            </div>
+                        <?php endif; ?>
+                        <?php if ($organizzazioniModule->enableFormaLegale === true) : ?>
+                            <div class="col-xs-12 col-md-6">
+                                <p class="one-line-text"><strong><?= $model->getAttributeLabel('forma_legale') ?>:</strong> <?= !empty($model->formaLegale) ? $model->formaLegale->name : '-' ?></p>
+                            </div>
+                        <?php endif; ?>
+
+                    </div>
+
+
                 </div>
             </div>
         </div>
+    </div>
+    <div class="container">
+        <div class="main-info m-b-30">
+            <div class="row">
+                <?php if (!empty($operativeHeadquarter->email)) : ?>
+                    <div class="col-xs-12 col-md-4">
+                        <p><span class="mdi mdi-email"></span> <strong><?= Module::t('amosorganizzazioni', 'Email') ?>: </strong><?= $operativeHeadquarter->email ?></p>
+                    </div>
+                <?php endif; ?>
+                <?php if (!empty($operativeHeadquarter->phone)) : ?>
+                    <div class="col-xs-12 col-md-4">
+                        <p><span class="mdi mdi-phone"></span> <strong><?= $emptyProfiloSedi->getAttributeLabel('phone') ?>: </strong><?= $operativeHeadquarter->phone ?></p>
+                    </div>
+                <?php endif; ?>
+                <?php if (!empty($model->sito_web)) : ?>
+                    <div class="col-xs-12 col-md-4">
+                        <p>
+                            <span class="mdi mdi-web"></span>
+                            <strong>
+                                <a href="<?= $model->sito_web ?>" title="<?= Module::t('amosorganizzazioni', '#visit_website_btn_title') ?>" target="_blank" class="text-decoration-none text-black"><?= Module::t('amosorganizzazioni', '#visit_website_btn_title') ?></a>
+                            </strong>
 
-        <hr class="m-t-30 m-b-30 border-dotted" style="border-style:dotted">
+                        </p>
+                    </div>
+                <?php endif; ?>
+                <?php if (!empty($operativeHeadquarter->pec)) : ?>
+                    <div class="col-xs-12 col-md-4">
+                        <p><span class="mdi mdi-shield-check"></span> <strong><?= Module::t('amosorganizzazioni', 'PEC') ?>: </strong><?= $operativeHeadquarter->pec ?></p>
+                    </div>
+                <?php endif; ?>
+                <?php if (!empty($operativeHeadquarter->fax)) : ?>
+                    <div class="col-xs-12 col-md-4">
+                        <p><span class="mdi mdi-fax"></span> <strong><?= $emptyProfiloSedi->getAttributeLabel('fax') ?>: </strong><?= $operativeHeadquarter->fax ?></p>
+                    </div>
+                <?php endif; ?>
+                <?php if ($organizzazioniModule->enableSocial && ( (!empty($model->facebook)) || (!empty($model->linkedin)) || (!empty($model->twitter)) ) ) : ?>
 
-        <?php
-        $classSectionSedi = ($organizzazioniModule->forceSameSede || !$hasLegalHeadquarter || $model->la_sede_legale_e_la_stessa_del) ? 'col-md-12' : 'col-md-6';
-        ?>
-        <div class="row">
-            <div class="col-xs-12 <?= $classSectionSedi ?>">
+                    <div class="col-xs-12 col-md-4">
+                        <p>
+                            <span class="mdi mdi-thumb-up"></span> <strong><?= $emptyProfiloSedi->getAttributeLabel('Social') ?>: </strong>
+                            <?php if (!empty($model->facebook)) : ?>
+                                <a href="<?= $model->facebook ?>" title="Vai alla pagina Facebook" target="_blank"><span class="mdi mdi-facebook"></span></a>
+                            <?php endif; ?>
+                            <?php if (!empty($model->linkedin)) : ?>
+                                <a href="<?= $model->linkedin ?>" title="Vai alla pagina Linkedin" target="_blank"><span class="mdi mdi-linkedin"></span></a>
+                            <?php endif; ?>
+                            <?php if (!empty($model->twitter)) : ?>
+                                <a href="<?= $model->twitter ?>" title="Vai alla pagina Twitter" target="_blank"><span class="mdi mdi-twitter"></span></a>
+                            <?php endif; ?>
+                        </p>
 
-                <div class="callout">
-                    <div class="callout-title">
-                        <?= Module::t('amosorganizzazioni', 'Sede operativa') ?>
-                    </div>
-                    <div class="row">
-                        <div class="col-xs-12 col-sm-4 info-label"><?= $emptyProfiloSedi->getAttributeLabel('email') ?></div>
-                        <div class="col-xs-12 col-sm-8 info-value"><?= $hasOperativeHeadquarter ? $operativeHeadquarter->email : '-' ?></div>
-                    </div>
-                    <div class="row">
-                        <div class="col-xs-12 col-sm-4 info-label"><?= $emptyProfiloSedi->getAttributeLabel('pec') ?></div>
-                        <div class="col-xs-12 col-sm-8 info-value"><?= $hasOperativeHeadquarter ? $operativeHeadquarter->pec : '-' ?></div>
-                    </div>
-                    <div class="row">
-                        <div class="col-xs-12 col-sm-4 info-label"><?= $emptyProfiloSedi->getAttributeLabel('phone') ?></div>
-                        <div class="col-xs-12 col-sm-8 info-value"><?= $hasOperativeHeadquarter ? $operativeHeadquarter->phone : '-' ?></div>
-                    </div>
-                    <div class="row">
-                        <div class="col-xs-12 col-sm-4 info-label"><?= $emptyProfiloSedi->getAttributeLabel('fax') ?></div>
-                        <div class="col-xs-12 col-sm-8 info-value"><?= $hasOperativeHeadquarter ? $operativeHeadquarter->fax : '-' ?></div>
-                    </div>
-                    <div class="row">
-                        <div class="col-xs-12 col-sm-4 info-label"><?= $emptyProfiloSedi->getAttributeLabel('address') ?></div>
-                        <div class="col-xs-12 col-sm-8 info-value"><?= $model->getAddressFieldForView() ?></div>
-                    </div>
 
-                    <div class="map m-t-30">
-                        <?php
-                        if (!$organizzazioniModule->oldStyleAddressEnabled) {
-                            $sedeIndirizzo = $model->sedeIndirizzo;
-                            if ($sedeIndirizzo) {
-                                echo Html::tag(
-                                    'div',
-                                    MapWidget::widget([
-                                        'coordinates' => [
-                                            'lat' => $sedeIndirizzo->latitude,
-                                            'lng' => $sedeIndirizzo->longitude,
-                                        ],
-                                        'zoom' => 17
-                                    ]),
-                                    ['class' => 'organization-header-map']
-                                );
-                            }
-                        }
-                        ?>
                     </div>
-                </div>
+                <?php endif; ?>
+
             </div>
+            <hr class="m-t-30 m-b-30 border-dotted" style="border-style:dotted">
+            <div class="row">
+                <!--TODO STAMPA MAPPA-->
+                <div class="col-xs-12 col-md-6">
+                    <?php if (!$model->la_sede_legale_e_la_stessa_del) { ?>
+                        <div class="row">
+                            <div class="col-xs-12 col-md-6">
+                                <p><span class="mdi mdi-map-marker"></span> <strong><?= Module::t('amosorganizzazioni', 'SEDE LEGALE') ?>: </strong></p>
+                                <?php
+                                if ($hasLegalHeadquarter) {
+                                    $slIndirizzo = Html::tag(
+                                        'div',
+                                        Html::tag(
+                                            'div',
+                                            $legalHeadquarter->getAttributeLabel('address'),
+                                            ['class' => 'col-xs-12 col-sm-4 info-label']
+                                        ) .
+                                            Html::tag(
+                                                'div',
+                                                $model->getAddressFieldSedeLegaleForView(),
+                                                ['class' => 'col-xs-12 col-sm-8 info-value']
+                                            ),
+                                        ['class' => 'col-xs-12 nop']
+                                    );
 
-            <!-- < ?php if (!$organizzazioniModule->forceSameSede) : ?> -->
-            <?php if (!$model->la_sede_legale_e_la_stessa_del) { ?>
+                                    $slEmail = Html::tag(
+                                        'div',
+                                        Html::tag(
+                                            'div',
+                                            $legalHeadquarter->getAttributeLabel('email'),
+                                            ['class' => 'col-xs-12 col-sm-4 info-label']
+                                        ) .
+                                            Html::tag(
+                                                'div',
+                                                $legalHeadquarter->email,
+                                                ['class' => 'col-xs-12 col-sm-8 info-value']
+                                            ),
+                                        ['class' => 'col-xs-12 nop']
+                                    );
+
+                                    $slPec = Html::tag(
+                                        'div',
+                                        Html::tag(
+                                            'div',
+                                            $legalHeadquarter->getAttributeLabel('pec'),
+                                            ['class' => 'col-xs-12 col-sm-4 info-label']
+                                        ) .
+                                            Html::tag(
+                                                'div',
+                                                $legalHeadquarter->pec,
+                                                ['class' => 'col-xs-12 col-sm-8 info-value']
+                                            ),
+                                        ['class' => 'col-xs-12 nop']
+                                    );
+
+                                    $slTelefono = Html::tag(
+                                        'div',
+                                        Html::tag(
+                                            'div',
+                                            $legalHeadquarter->getAttributeLabel('phone'),
+                                            ['class' => 'col-xs-12 col-sm-4 info-label']
+                                        ) .
+                                            Html::tag(
+                                                'div',
+                                                $legalHeadquarter->phone,
+                                                ['class' => 'col-xs-12 col-sm-8 info-value']
+                                            ),
+                                        ['class' => 'col-xs-12 nop']
+                                    );
+
+                                    $slFax = Html::tag(
+                                        'div',
+                                        Html::tag(
+                                            'div',
+                                            $legalHeadquarter->getAttributeLabel('fax'),
+                                            ['class' => 'col-xs-12 col-sm-4 info-label']
+                                        ) .
+                                            Html::tag(
+                                                'div',
+                                                $legalHeadquarter->fax,
+                                                ['class' => 'col-xs-12 col-sm-8 info-value']
+                                            ),
+                                        ['class' => 'col-xs-12 nop']
+                                    );
+
+                                    $accordionSedeLegale .= Html::tag(
+                                        'div',
+                                        $slEmail . $slPec . $slTelefono . $slFax . $slIndirizzo,
+                                        ['class' => 'row']
+                                    );
+
+                                    $accordionSedeLegale .= Html::tag(
+                                        'div',
+                                        $mapSedeLegale,
+                                        ['class' => 'm-t-30']
+                                    );
+                                }
+                                ?>
+                                <?= $accordionSedeLegale ?>
+
+                            </div>
+                            <div class="col-xs-12 <?= $classSectionSedi ?>">
+                                
+                                
+                                <?php
+                                $accordionSedeLegale = '';
+                                $mapSedeLegale = '';
+
+                                if (!$organizzazioniModule->oldStyleAddressEnabled) {
+                                    if (!is_null($mainLegalHeadquarter)) {
+                                        $mapSedeLegale = PlaceWidget::widget([
+                                            'model' => $model,
+                                            'attribute' => 'mainLegalHeadquarterAddress',
+                                            'placeAlias' => 'sedeLegaleIndirizzo'
+                                        ]);
+                                        echo Html::tag(
+                                            'div',
+                                            $mapSedeLegale,
+                                            ['class' => 'organization-header-map']
+                                        );
+                                    }
+                                }
+
+
+                                ?>
+                            </div>
+
+                        </div>
+                    <?php } ?>
+                </div>
                 <div class="col-xs-12 <?= $classSectionSedi ?>">
+                    <div class="row">
+                        <div class="col-xs-12 col-md-6">
+                            <p><span class="mdi mdi-map-marker"></span> <strong><?= Module::t('amosorganizzazioni', 'SEDE OPERATIVA') ?>: </strong></p>
 
-                    <div class="callout callout-secondary">
-                        <div class="callout-title">
-                            <?= Module::t('amosorganizzazioni', 'Sede legale') ?>
+                            <p><?= $model->getAddressFieldForView() ?></p>
                         </div>
 
+                        <div class="col-xs-12 col-md-6">
+                            <?php
+                            if (!$organizzazioniModule->oldStyleAddressEnabled) {
+                                if (!is_null($mainOperativeHeadquarter)) {
 
-                        <?php
-                        $accordionSedeLegale = '';
-                        $sedeLegaleIndirizzo = '';
-                        $mapSedeLegale = '';
-
-                        if (!$organizzazioniModule->oldStyleAddressEnabled) {
-                            $sedeLegaleIndirizzo = $model->sedeLegaleIndirizzo;
-                            if ($sedeLegaleIndirizzo) {
-                                $mapSedeLegale = MapWidget::widget([
-                                    'coordinates' => [
-                                        'lat' => $sedeLegaleIndirizzo->latitude,
-                                        'lng' => $sedeLegaleIndirizzo->longitude,
-                                    ],
-                                    'zoom' => 17
-                                ]);
+                                    $mapSedeLegale = PlaceWidget::widget([
+                                        'model' => $model,
+                                        'attribute' => 'mainOperativeHeadquarterAddress',
+                                        'placeAlias' => 'sedeIndirizzo'
+                                    ]);
+                                    echo Html::tag(
+                                        'div',
+                                        $mapSedeLegale,
+                                        ['class' => 'organization-header-map']
+                                    );
+                                }
                             }
-                        }
-
-                        if ($hasLegalHeadquarter) {
-                            $slIndirizzo = Html::tag(
-                                'div',
-                                Html::tag(
-                                    'div',
-                                    $legalHeadquarter->getAttributeLabel('address'),
-                                    ['class' => 'col-xs-12 col-sm-4 info-label']
-                                ) .
-                                    Html::tag(
-                                        'div',
-                                        $model->getAddressFieldSedeLegaleForView(),
-                                        ['class' => 'col-xs-12 col-sm-8 info-value']
-                                    ),
-                                ['class' => 'col-xs-12 nop']
-                            );
-
-                            $slEmail = Html::tag(
-                                'div',
-                                Html::tag(
-                                    'div',
-                                    $legalHeadquarter->getAttributeLabel('email'),
-                                    ['class' => 'col-xs-12 col-sm-4 info-label']
-                                ) .
-                                    Html::tag(
-                                        'div',
-                                        $legalHeadquarter->email,
-                                        ['class' => 'col-xs-12 col-sm-8 info-value']
-                                    ),
-                                ['class' => 'col-xs-12 nop']
-                            );
-
-                            $slPec = Html::tag(
-                                'div',
-                                Html::tag(
-                                    'div',
-                                    $legalHeadquarter->getAttributeLabel('pec'),
-                                    ['class' => 'col-xs-12 col-sm-4 info-label']
-                                ) .
-                                    Html::tag(
-                                        'div',
-                                        $legalHeadquarter->pec,
-                                        ['class' => 'col-xs-12 col-sm-8 info-value']
-                                    ),
-                                ['class' => 'col-xs-12 nop']
-                            );
-
-                            $slTelefono = Html::tag(
-                                'div',
-                                Html::tag(
-                                    'div',
-                                    $legalHeadquarter->getAttributeLabel('phone'),
-                                    ['class' => 'col-xs-12 col-sm-4 info-label']
-                                ) .
-                                    Html::tag(
-                                        'div',
-                                        $legalHeadquarter->phone,
-                                        ['class' => 'col-xs-12 col-sm-8 info-value']
-                                    ),
-                                ['class' => 'col-xs-12 nop']
-                            );
-
-                            $slFax = Html::tag(
-                                'div',
-                                Html::tag(
-                                    'div',
-                                    $legalHeadquarter->getAttributeLabel('fax'),
-                                    ['class' => 'col-xs-12 col-sm-4 info-label']
-                                ) .
-                                    Html::tag(
-                                        'div',
-                                        $legalHeadquarter->fax,
-                                        ['class' => 'col-xs-12 col-sm-8 info-value']
-                                    ),
-                                ['class' => 'col-xs-12 nop']
-                            );
-
-                            $accordionSedeLegale .= Html::tag(
-                                'div',
-                                $slEmail . $slPec . $slTelefono . $slFax . $slIndirizzo,
-                                ['class' => 'row']
-                            );
-
-                            $accordionSedeLegale .= Html::tag(
-                                'div',
-                                $mapSedeLegale,
-                                ['class' => 'm-t-30']
-                            );
-                        }
-
-                        ?>
-                        <?= $accordionSedeLegale ?>
+                            ?>
+                        </div>
 
                     </div>
-                    <!-- < ?php endif; ?> -->
-
                 </div>
-            <?php } ?>
 
-            <div class="col-xs-12">
-                <?= AccordionWidget::widget([
-                    'items' => [
-                        [
-                            'header' => Module::t('amosorganizzazioni', '#other_headquarters'),
-                            'content' => $this->render('_other_headquarters', ['model' => $model, 'isView' => true]),
-                        ]
-                    ],
-                    'headerOptions' => ['tag' => 'h2'],
-                    'clientOptions' => [
-                        'collapsible' => true,
-                        'active' => 1,
-                        'icons' => [
-                            'header' => 'ui-icon-amos am am-plus-square',
-                            'activeHeader' => 'ui-icon-amos am am-minus-square',
-                        ]
-                    ],
-                ]); ?>
             </div>
+            <hr class="m-t-30 m-b-30 border-dotted" style="border-style:dotted">
+            <div class="row">
+                <div class="col-xs-12">
+                    <?= AccordionWidget::widget([
+                        'items' => [
+                            [
+                                'header' => Module::t('amosorganizzazioni', '#other_headquarters'),
+                                'content' => $this->render('_other_headquarters', ['model' => $model, 'isView' => true]),
+                            ]
+                        ],
+                        'headerOptions' => ['tag' => 'h2'],
+                        'clientOptions' => [
+                            'collapsible' => true,
+                            'active' => 1,
+                            'icons' => [
+                                'header' => 'ui-icon-amos am am-plus-square',
+                                'activeHeader' => 'ui-icon-amos am am-minus-square',
+                            ]
+                        ],
+                    ]); ?>
+                </div>
+            </div>
+
+
+
+
+
+
+
+
+
+
+
         </div>
 
-        <hr class="m-t-30 m-b-30 border-dotted" style="border-style:dotted">
 
-        <div class="row">
-            <div class="col-xs-12">
-                <?php
-                $profiloEntiTypeNotNull = (!is_null($model->profiloEntiType));
-                $profiloTipoStrutturaNotNull = (!is_null($model->tipologia_struttura_id));
-                ?>
-                <?php if ($organizzazioniModule->enableUniqueSecretCodeForInvitation && Yii::$app->user->can('PROFILO_UPDATE', ['model' => $model])) : ?>
-                    <div class="row">
-                        <div class="col-xs-12 col-sm-4 info-label"><?= $model->getAttributeLabel('unique_secret_code') ?></div>
-                        <div class="col-xs-12 col-sm-8 info-value"><?= $model->unique_secret_code; ?></div>
-                    </div>
-                <?php endif; ?>
-                <?php if ($organizzazioniModule->enableProfiloEntiType === true) : ?>
-                    <div class="row">
-                        <div class="col-xs-12 col-sm-4 info-label"><?= $model->getAttributeLabel('profilo_enti_type_id') ?></div>
-                        <div class="col-xs-12 col-sm-8 info-value"><?= $profiloEntiTypeNotNull ? $model->profiloEntiType->name : '' ?></div>
-                    </div>
-                <?php endif; ?>
-                <?php if ($organizzazioniModule->enableProfiloTipologiaStruttura === true) : ?>
-                    <div class="row">
-                        <div class="col-xs-12 col-sm-4 info-label"><?= $model->getAttributeLabel('tipologia_struttura_id') ?></div>
-                        <div class="col-xs-12 col-sm-8 info-value"><?= $profiloTipoStrutturaNotNull ? $model->tipologiaStruttura->name : '' ?></div>
-                    </div>
-                <?php endif; ?>
-                <!-- if without else because the entity type must be present -->
-                <?php if ($profiloEntiTypeNotNull && ($organizzazioniModule->enableProfiloEntiType === true)) : ?>
-                    <?php if ($model->isMunicipality()) : ?>
-                        <div class="row">
-                            <div class="col-xs-12 col-sm-4 info-label"><?= $model->getAttributeLabel('istat_code') ?></div>
-                            <div class="col-xs-12 col-sm-8 info-value"><?= !empty($model->istat_code) ? $model->istat_code : '' ?></div>
-                        </div>
-                    <?php elseif ($model->isOtherEntity() && ($organizzazioniModule->enableTipologiaOrganizzazione === true)) : ?>
-                        <div class="row">
-                            <div class="col-xs-12 col-sm-4 info-label"><?= $model->getAttributeLabel('tipologia_di_organizzazione') ?></div>
-                            <div class="col-xs-12 col-sm-8 info-value"><?= !empty($model->tipologiaDiOrganizzazione) ? $model->tipologiaDiOrganizzazione->name : '-' ?></div>
+
+
+
+
+    </div>
+
+    <?php if (!empty($model->presentazione_della_organizzaz)) : ?>
+        <?php if (isset(\Yii::$app->params['disable_network_scope']) && \Yii::$app->params['disable_network_scope'] == true) : ?>
+            <div class="description-container p-t-30 p-b-30 container" style="display: none;">
+                <p class="bold text-uppercase"><?= Module::t('amosorganizzazioni', 'Presentazione') ?></p>
+                <?= $model->presentazione_della_organizzaz ?>
+            </div>
+        <?php endif; ?>
+    <?php endif; ?>
+
+    <div class="allegati-container  p-t-30 p-b-30 container" style="display: none;">
+        <?php if ($organizzazioniModule->enableOrganizationAttachments) : ?>
+            <?php
+            $attachmentsWidget = '';
+            $attachmentsWidget = AttachmentsList::widget([
+                'model' => $model,
+                'attribute' => 'attachments',
+                'viewDeleteBtn' => false,
+                'viewDownloadBtn' => true,
+                'viewFilesCounter' => true,
+            ]);
+            ?>
+            <?= $attachmentsWidget ?>
+        <?php endif; ?>
+    </div>
+
+    <?php if (!empty($model->responsabile || !empty($model->rappresentante_legale_text) || !empty($rappresentanteLegale) || !empty($referenteOperativo->nomeCognome))) : ?>
+        <div class="responsabili-container p-t-30 p-b-30">
+            <div class="container">
+                <p class="bold text-uppercase"><?= Module::t('amosorganizzazioni', 'BOARD') ?></p>
+
+                <div class="row">
+                    <?php if (!empty($model->responsabile)) : ?>
+                        <div class="col-xs-12 col-md-4">
+                            <div class="user-container">
+                                <span class="mdi mdi-account-network"></span>
+                                <p>
+                                    <span class="bold"><?= $model->responsabile ?></span>
+                                    <span class="small"><?= $model->getAttributeLabel('responsabile') ?></span>
+                                </p>
+                            </div>
+
                         </div>
                     <?php endif; ?>
-                <?php elseif ($organizzazioniModule->enableTipologiaOrganizzazione === true) : ?>
-                    <div class="row">
-                        <div class="col-xs-12 col-sm-4 info-label"><?= $model->getAttributeLabel('tipologia_di_organizzazione') ?></div>
-                        <div class="col-xs-12 col-sm-8 info-value"><?= !empty($model->tipologiaDiOrganizzazione) ? $model->tipologiaDiOrganizzazione->name : '-' ?></div>
-                    </div>
-                <?php endif; ?>
-                <?php if ($organizzazioniModule->enableFormaLegale === true) : ?>
-                    <div class="row">
-                        <div class="col-xs-12 col-sm-4 info-label"><?= $model->getAttributeLabel('forma_legale') ?></div>
-                        <div class="col-xs-12 col-sm-8 info-value"><?= !empty($model->formaLegale) ? $model->formaLegale->name : '-' ?></div>
-                    </div>
-                <?php endif; ?>
-                <div class="row">
-                    <div class="col-xs-12 col-sm-4 info-label"><?= $model->getAttributeLabel('partita_iva') ?></div>
-                    <div class="col-xs-12 col-sm-8 info-value"><?= ($model->partita_iva ? $model->partita_iva : '-') ?></div>
-                </div>
-                <div class="row">
-                    <div class="col-xs-12 col-sm-4 info-label"><?= $model->getAttributeLabel('codice_fiscale') ?></div>
-                    <div class="col-xs-12 col-sm-8 info-value"><?= ($model->codice_fiscale ? $model->codice_fiscale : '-') ?></div>
+                    <?php if (!empty($model->rappresentante_legale_text) || !empty($rappresentanteLegale)) : ?>
+                        <div class="col-xs-12 col-md-4">
+                            <div class="user-container">
+                                <a class="container-round-img-lg" data-toggle="tooltip" title="<?= Module::t('amosorganizzazioni', '#user_profile_title {0}',[$rappresentanteLegaleTitle]) ?>" href="<?= Url::to(['/amosadmin/user-profile/view','id'=>$rappresentanteLegale->id]) ?>">
+                                    <img class="" src="<?= $rappresentanteLegaleAvatar ?>" alt="<?= $rappresentanteLegaleAvatarAlt ?>">
+                                </a>
+                                <p>
+                                    <span class="bold"><a data-toggle="tooltip" title="<?= Module::t('amosorganizzazioni', '#user_profile_title {0}',[$rappresentanteLegaleTitle]) ?>" href="<?= Url::to(['/amosadmin/user-profile/view','id'=>$rappresentanteLegale->id]) ?>"><?= !empty($model->rappresentante_legale_text) ? $model->rappresentante_legale_text : $rappresentanteLegale->nomeCognome ?></a></span>
+                                    <span class="small"><?= $model->getAttributeLabel('rappresentante_legale') ?></span>
+                                </p>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                    <?php if (!empty($referenteOperativo->nomeCognome)) : ?>
+
+                        <div class="col-xs-12 col-md-4">
+                            <div class="user-container">
+                                <a class="container-round-img-lg" data-toggle="tooltip" title="<?= Module::t('amosorganizzazioni', '#user_profile_title {0}',[$referenteOperativoTitle]) ?>" href="<?= Url::to(['/amosadmin/user-profile/view','id'=>$referenteOperativo->id]) ?>">
+                                    <img class="" src="<?= $referenteOperativoAvatar ?>" alt="<?= $referenteOperativoAvatarAlt ?>">
+                                </a>
+                                <p>
+                                    <span class="bold"><a data-toggle="tooltip" title="<?= Module::t('amosorganizzazioni', '#user_profile_title {0}',[$referenteOperativoTitle]) ?>" href="<?= Url::to(['/amosadmin/user-profile/view','id'=>$referenteOperativo->id]) ?>"><?= $referenteOperativo->nomeCognome ?></a></span>
+                                    <span class="small"><?= $model->getAttributeLabel('referente_operativo') ?></span>
+                                </p>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
                 </div>
             </div>
+
         </div>
+    <?php endif; ?>
 
-        <hr class="m-t-30 m-b-30 border-dotted" style="border-style:dotted">
 
-        <?php if ($organizzazioniModule->enableMembershipOrganizations && !is_null($model->parent)) : ?>
+    <div class="dipendenti-container  p-t-30 p-b-30 container" style="display: none;">
+        <p class="bold text-uppercase"><?= Module::t('amosorganizzazioni', '#employees') ?></p>
+
+        <?= $this->render('organization-employees', ['model' => $model, 'isView' => true]) ?>
+    </div>
+
+
+
+
+
+
+
+
+
+
+
+
+    <?php if ($organizzazioniModule->enableMembershipOrganizations && !is_null($model->parent)) : ?>
+        <div class="membership-container container m-b-30 m-t-30">
             <div class="row">
                 <div class="father-organization-image col-md-4 col-xs-12">
                     <?php
@@ -430,17 +583,21 @@ $hasLegalHeadquarter = !is_null($legalHeadquarter);
                     <?= $model->parent->sito_web ?>
                 </div>
             </div>
-        <?php endif; ?>
+        </div>
 
-        <?php if ($organizzazioniModule->enableMembershipOrganizations) : ?>
-            <?php $childrenOrganizations = $model->children; ?>
-            <?php if (!empty($childrenOrganizations)) : ?>
-                <?php
-                $childrenH2Content = AmosIcons::show('building', ['class' => 'm-r-5'], 'dash');
-                $childrenH2Content .= Module::t('amosorganizzazioni', '#children_organizations');
-                $childrenH2Content .= ' (' . count($childrenOrganizations) . ')';
-                $counter = 1;
-                ?>
+    <?php endif; ?>
+
+    <?php if ($organizzazioniModule->enableMembershipOrganizations) : ?>
+        <?php $childrenOrganizations = $model->children; ?>
+        <?php if (!empty($childrenOrganizations)) : ?>
+            <?php
+            $childrenH2Content = AmosIcons::show('building', ['class' => 'm-r-5'], 'dash');
+            $childrenH2Content .= Module::t('amosorganizzazioni', '#children_organizations');
+            $childrenH2Content .= ' (' . count($childrenOrganizations) . ')';
+            $counter = 1;
+            ?>
+            <div class="membership-organization-container container m-b-30 m-t-30" style="display:none">
+
                 <div class="row">
                     <div class="col-xs-12">
                         <?= Html::tag('h2', $childrenH2Content) ?>
@@ -465,66 +622,20 @@ $hasLegalHeadquarter = !is_null($legalHeadquarter);
                         <?php $counter++; ?>
                     <?php endforeach; ?>
                 </div>
-            <?php endif; ?>
-        <?php endif; ?>
-
-        <div class="row">
-            <div class="col-xs-12">
-                <?= AccordionWidget::widget([
-                    'items' => [
-                        [
-                            'header' => Module::t('amosorganizzazioni', '#employees'),
-                            'content' => $this->render('organization-employees', ['model' => $model, 'isView' => true]),
-                        ]
-                    ],
-                    'headerOptions' => ['tag' => 'h2'],
-                    'clientOptions' => [
-                        'collapsible' => false,
-                        'active' => 1,
-                        'icons' => [
-                            'header' => 'ui-icon-amos am am-plus-square',
-                            'activeHeader' => 'ui-icon-amos am am-minus-square',
-                        ]
-                    ],
-                ]); ?>
-            </div>
-        </div>
-
-        <hr class="m-t-30 m-b-30 border-dotted" style="border-style:dotted">
-
-        <?php if (\Yii::$app->getModule('tag')) : ?>
-            <div class="row">
-                <div class="col-xs-12">
-                    <?php
-                    $attachmentsWidget = '';
-                    $attachmentsWidget = AttachmentsList::widget([
-                        'model' => $model,
-                        'attribute' => 'attachments',
-                        'viewDeleteBtn' => false,
-                        'viewDownloadBtn' => true,
-                        'viewFilesCounter' => true,
-                    ]);
-                    ?>
-                    <?= $attachmentsWidget ?>
-                </div>
             </div>
         <?php endif; ?>
-        <?php if ($organizzazioniModule->enableOrganizationAttachments) : ?>
-            <div class="row">
-                <div class="col-xs-12">
-                    <?php
-                    $tagsWidget = '';
-                    $tagsWidget = \open20\amos\core\forms\ListTagsWidget::widget([
-                        'userProfile' => $model->id,
-                        'className' => $model->className(),
-                        'viewFilesCounter' => true,
-                    ]);
-                    ?>
-                    <?= $tagsWidget ?>
-                </div>
-            </div>
-        <?php endif; ?>
+    <?php endif; ?>
+
 
     </div>
+<?php
+        $widgetClassname3 = open20\amos\organizzazioni\widgets\WidgetGraphicsUltimeNews::className();
+        $widget3 = Yii::createObject($widgetClassname3);
+        $allWidget .= '<div data-code="' . $widget3::classname() . '" data-module-name>' . $widget3::widget(['id' => $model->id]) . '</div>';
+       ?>
+<div class="container" style="display:none">
+            <p class="bold text-uppercase"><?=  Module::t('amosorganizzazioni', 'Ultime news da')?> <?= $model->name?></p>
+            <?= $allWidget; ?>
+       </div>
 
 </div>

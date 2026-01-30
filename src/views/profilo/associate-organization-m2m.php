@@ -44,6 +44,7 @@ $query = $appController->getAssociateOrganizationM2mQuery($userId);
 
 ?>
 <?= M2MWidget::widget([
+    'pjaxContainer' => true,
     'model' => $model,
     'modelId' => $model->id,
     'modelData' => $query,
@@ -52,7 +53,7 @@ $query = $appController->getAssociateOrganizationM2mQuery($userId);
         'to' => 'id'
     ],
     'modelTargetSearch' => [
-        'class' => $organizzazioniModule->model('Profilo'),
+        'class' => $organizzazioniModule->model('ProfiloSearch'),
         'query' => $query,
     ],
     'targetFooterButtons' => Html::a(Module::t('amosorganizzazioni', '#close'), Yii::$app->urlManager->createUrl([
@@ -67,5 +68,9 @@ $query = $appController->getAssociateOrganizationM2mQuery($userId);
     'moduleClassName' => Module::className(),
     'postName' => 'Organization',
     'postKey' => 'organization',
+    'iconView' => '@vendor/open20/amos-organizzazioni/src/views/profilo/_icon_m2m',
+    'currentView' => 'icon',
+    'advancedSearch' => true,
+    'viewFilter' => '@vendor/open20/amos-organizzazioni/src/views/profilo/_search_m2m',
     'targetColumnsToView' => $appController->getAssociateOrganizationM2mTargetColumns($userId)
 ]); ?>

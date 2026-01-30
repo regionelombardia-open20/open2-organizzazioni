@@ -17,9 +17,11 @@ use open20\amos\attachments\behaviors\FileBehavior;
 use open20\amos\community\models\Community;
 use open20\amos\community\models\CommunityContextInterface;
 use open20\amos\community\models\CommunityUserMm;
+use open20\amos\community\utilities\CommunityUtil;
 use open20\amos\core\exceptions\AmosException;
 use open20\amos\core\helpers\Html;
 use open20\amos\core\icons\AmosIcons;
+use open20\amos\core\interfaces\ContentModelInterface;
 use open20\amos\core\interfaces\OrganizationsModelInterface;
 use open20\amos\core\user\AmosUser;
 use open20\amos\core\user\User;
@@ -28,25 +30,22 @@ use open20\amos\core\validators\PIVAValidator;
 use open20\amos\cwh\AmosCwh;
 use open20\amos\cwh\models\CwhAuthAssignment;
 use open20\amos\cwh\models\CwhConfig;
+use open20\amos\organizzazioni\Module;
 use open20\amos\organizzazioni\components\OrganizationsPlacesComponents;
 use open20\amos\organizzazioni\controllers\ProfiloController;
 use open20\amos\organizzazioni\i18n\grammar\ProfiloGrammar;
-use open20\amos\organizzazioni\Module;
 use open20\amos\organizzazioni\utility\OrganizzazioniUtility;
-use open20\amos\organizzazioni\widgets\icons\WidgetIconProfilo;
 use open20\amos\organizzazioni\widgets\ProfiloCardWidget;
 use open20\amos\organizzazioni\widgets\UserNetworkWidget;
 use open20\amos\organizzazioni\widgets\UserNetworkWidgetOrganizzazioni;
-use raoul2000\workflow\base\Status;
+use open20\amos\organizzazioni\widgets\icons\WidgetIconProfilo;
+use open20\amos\workflow\behaviors\WorkflowLogFunctionsBehavior;
 use Yii;
+use raoul2000\workflow\base\SimpleWorkflowBehavior;
+use yii\base\Event;
 use yii\db\ActiveQuery;
 use yii\db\Query;
 use yii\helpers\ArrayHelper;
-use open20\amos\workflow\behaviors\WorkflowLogFunctionsBehavior;
-use raoul2000\workflow\base\SimpleWorkflowBehavior;
-use open20\amos\community\utilities\CommunityUtil;
-use yii\base\Event;
-
 
 /**
  * Class Profilo
@@ -62,19 +61,16 @@ use yii\base\Event;
  *
  * @package open20\amos\organizzazioni\models
  */
-class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements OrganizationsModelInterface, CommunityContextInterface
-{
+class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements OrganizationsModelInterface, CommunityContextInterface, ContentModelInterface {
+
     const ORGANIZZAZIONI_MANAGER = 'ORGANIZZAZIONI_MANAGER';
     const ORGANIZZAZIONI_PARTICIPANT = 'ORGANIZZAZIONI_PARTICIPANT';
-
     // Workflow ID
     const PROFILO_WORKFLOW = 'ProfiloWorkflow';
-
     // Workflow states IDS
     const PROFILO_WORKFLOW_STATUS_DRAFT = 'ProfiloWorkflow/DRAFT';
     const PROFILO_WORKFLOW_STATUS_TOVALIDATE = 'ProfiloWorkflow/TOVALIDATE';
     const PROFILO_WORKFLOW_STATUS_VALIDATED = 'ProfiloWorkflow/VALIDATED';
-
     const UNIQUE_SECRET_CODE_LEN = 16;
 
     private $allegati;
@@ -100,8 +96,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @inheritdoc
      */
-    public function representingColumn()
-    {
+    public function representingColumn() {
         return [
             //inserire il campo o i campi rappresentativi del modulo
             'name',
@@ -113,8 +108,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @inheritdoc
      */
-    public function attributeHints()
-    {
+    public function attributeHints() {
         /* return [
           'denominazione' => Module::t('amosorganizzazioni', ''),
           'partita_iva' => Module::t('amosorganizzazioni', 'Deve essere obbligatorio ma alternativi a cf'),
@@ -152,8 +146,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @inheritdoc
      */
-    public function behaviors()
-    {
+    public function behaviors() {
         $behaviors = [
             'fileBehavior' => [
                 'class' => FileBehavior::class
@@ -177,8 +170,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return boolean
      */
-    public function sendNotification()
-    {
+    public function sendNotification() {
         if (empty($this->organizzazioniModule)) {
             return false;
         }
@@ -189,8 +181,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @inheritdoc
      */
-    public function init()
-    {
+    public function init() {
         parent::init();
 
         if (!$this->organizzazioniModule->oldStyleAddressEnabled) {
@@ -224,30 +215,28 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @inheritdoc
      */
-    public function rules()
-    {
+    public function rules() {
         $rules = ArrayHelper::merge(parent::rules(),
-            [
-                [['partita_iva'], PIVAValidator::class],
-                [['codice_fiscale'], CfPivaValidator::class],
-                [['email'], 'email'],
-                [['pec'], 'email'],
-                [['sede_legale_email'], 'email'],
-                [['sede_legale_pec'], 'email'],
-                [[
-                    'mainLegalHeadquarterAddress',
-                    'mainOperativeHeadquarterAddress'
-                ], 'string'],
-
-            ]);
+                        [
+                            [['partita_iva'], PIVAValidator::class],
+                            [['codice_fiscale'], CfPivaValidator::class],
+                            [['email'], 'email'],
+                            [['pec'], 'email'],
+                            [['sede_legale_email'], 'email'],
+                            [['sede_legale_pec'], 'email'],
+                            [[
+                            'mainLegalHeadquarterAddress',
+                            'mainOperativeHeadquarterAddress'
+                                ], 'string'],
+        ]);
 
         if ($this->organizzazioniModule->enableSediRequired && !$this->organizzazioniModule->oldStyleAddressEnabled) {
             $rules = ArrayHelper::merge($rules, [
-                [['mainOperativeHeadquarterAddress', 'la_sede_legale_e_la_stessa_del'], 'required'],
-                [['mainLegalHeadquarterAddress'], 'required', 'when' => function ($model) {
-                    /** @var Profilo $model */
-                    return ($model->la_sede_legale_e_la_stessa_del == 0);
-                }, 'whenClient' => "function (attribute, value) {
+                        [['mainOperativeHeadquarterAddress', 'la_sede_legale_e_la_stessa_del'], 'required'],
+                        [['mainLegalHeadquarterAddress'], 'required', 'when' => function ($model) {
+                                /** @var Profilo $model */
+                                return ($model->la_sede_legale_e_la_stessa_del == 0);
+                            }, 'whenClient' => "function (attribute, value) {
                     return $('#" . Html::getInputId($this, 'la_sede_legale_e_la_stessa_del') . "').val() == 0;
                 }"],
             ]);
@@ -260,15 +249,13 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * This method set the initial workflow status in the model.
      * @throws \raoul2000\workflow\base\WorkflowException
      */
-    public function setInitialStatus()
-    {
+    public function setInitialStatus() {
         if ($this->organizzazioniModule->enableWorkflow) {
             $this->status = $this->getWorkflowSource()->getWorkflow(self::PROFILO_WORKFLOW)->getInitialStatusId();
         }
     }
 
-    public function organizationsBeforeValidate()
-    {
+    public function organizationsBeforeValidate() {
         if (!$this->organizzazioniModule->oldStyleAddressEnabled) {
             foreach ($this->places_fields as $place_field) {
                 $place_id = $this->{$place_field};
@@ -280,8 +267,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @inheritdoc
      */
-    public function beforeSave($insert)
-    {
+    public function beforeSave($insert) {
         if ($insert) {
             $this->unique_secret_code = $this->generateUniqueSecretCode();
         }
@@ -291,8 +277,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @inheritdoc
      */
-    public function afterSave($insert, $changedAttributes)
-    {
+    public function afterSave($insert, $changedAttributes) {
         if (!$this->organizzazioniModule->oldStyleAddressEnabled) {
             foreach ($this->places_fields as $place_field) {
                 $place_id = $this->{$place_field};
@@ -307,8 +292,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * Returns the address in string format
      * @return string
      */
-    public function getAddressString($field_name)
-    {
+    public function getAddressString($field_name) {
         if ($this->organizzazioniModule->oldStyleAddressEnabled) {
             return false;
         }
@@ -328,8 +312,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param string $attribute the attribute name
      * @return string the attribute hint
      */
-    public function getAttributeHint($attribute)
-    {
+    public function getAttributeHint($attribute) {
         $hints = $this->attributeHints();
         return isset($hints[$attribute]) ? $hints[$attribute] : null;
     }
@@ -337,11 +320,10 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @inheritdoc
      */
-    public function attributeLabels()
-    {
+    public function attributeLabels() {
         return ArrayHelper::merge(parent::attributeLabels(), [
-            'mainOperativeHeadquarterAddress' => Module::t('amosorganizzazioni', '#mainOperativeHeadquarterAddress'),
-            'mainLegalHeadquarterAddress' => Module::t('amosorganizzazioni', '#mainLegalHeadquarterAddress'),
+                    'mainOperativeHeadquarterAddress' => Module::t('amosorganizzazioni', '#mainOperativeHeadquarterAddress'),
+                    'mainLegalHeadquarterAddress' => Module::t('amosorganizzazioni', '#mainLegalHeadquarterAddress'),
         ]);
     }
 
@@ -350,8 +332,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param string $attribute
      * @param array $params
      */
-    public function checkPartitaIva($attribute, $params)
-    {
+    public function checkPartitaIva($attribute, $params) {
         $partitaIva = $this->{$attribute};
         $isValid = false;
         if (!$partitaIva) {
@@ -371,7 +352,8 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
                 for ($i = 1; $i <= 9; $i += 2) {
                     $secondo = 2 * (ord($partitaIva[$i]) - ord('0'));
 
-                    if ($secondo > 9) $secondo = $secondo - 9;
+                    if ($secondo > 9)
+                        $secondo = $secondo - 9;
                     $primo += $secondo;
                 }
                 if ((10 - $primo % 10) % 10 != ord($partitaIva[10]) - ord('0')) {
@@ -389,8 +371,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return array
      */
-    public function getEditFields()
-    {
+    public function getEditFields() {
         $labels = $this->attributeLabels();
 
         return [
@@ -530,13 +511,11 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @inheritdoc
      */
-    public function getModelImage()
-    {
+    public function getModelImage() {
         return $this->modelImage = $this->hasOneFile('logoOrganization')->one();
     }
 
-    public function getAllegati()
-    {
+    public function getAllegati() {
         if (empty($this->allegati)) {
             $this->allegati = $this->hasMultipleFiles('allegati')->one();
         }
@@ -546,32 +525,28 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @param $allegati
      */
-    public function setAllegati($allegati)
-    {
+    public function setAllegati($allegati) {
         $this->allegati = $allegati;
     }
 
     /**
      * @return string The model title field value
      */
-    public function getTitle()
-    {
+    public function getTitle() {
         return $this->name;
     }
 
     /**
      * @inheritdoc
      */
-    public function getShortDescription()
-    {
+    public function getShortDescription() {
         return $this->presentazione_della_organizzaz;
     }
 
     /**
      * @return string The model description field value
      */
-    public function getDescription($truncate)
-    {
+    public function getDescription($truncate = null) {
         $ret = $this->name;
 
         if ($truncate) {
@@ -583,14 +558,12 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return array The columns ti show as default in GridViewWidget
      */
-    public function getGridViewColumns()
-    {
+    public function getGridViewColumns() {
         $loggedUserId = \Yii::$app->user->id;
 
         $template = '{view}{update}{delete}';
         if (
-            ($this->organizzazioniModule->enableCommunityCreation == true)
-            && (!empty($this->organizzazioniModule->communityModule))) {
+                ($this->organizzazioniModule->enableCommunityCreation == true) && (!empty($this->organizzazioniModule->communityModule))) {
             $template = '{community}' . $template;
         }
 
@@ -631,13 +604,13 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
                     if (is_null($model->community_id)) {
                         if (in_array($loggedUserId, [$model->rappresentante_legale, $model->referente_operativo])) {
                             $url = Html::a(
-                                AmosIcons::show('globe-lock'),
-                                ['/organizzazioni/profilo/create-community/', 'id' => $model->id],
-                                [
-                                    'class' => 'btn btn-tools-secondary',
-                                    'title' => Module::t('amosorganizzazioni', 'Crea una community associata a questa organizzazione'),
-                                    'data-confirm' => Module::t('amosorganizzazioni', 'Sicuro di voler creare la Community?')
-                                ]
+                                            AmosIcons::show('globe-lock'),
+                                            ['/organizzazioni/profilo/create-community/', 'id' => $model->id],
+                                            [
+                                                'class' => 'btn btn-tools-secondary',
+                                                'title' => Module::t('amosorganizzazioni', 'Crea una community associata a questa organizzazione'),
+                                                'data-confirm' => Module::t('amosorganizzazioni', 'Sicuro di voler creare la Community?')
+                                            ]
                             );
                         }
                     } else {
@@ -672,12 +645,12 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
                                     break;
                                 case CommunityUserMm::STATUS_ACTIVE:
                                     $url = Html::a(
-                                        AmosIcons::show('globe'),
-                                        ['/community/join', 'id' => $model->community_id],
-                                        [
-                                            'class' => 'btn btn-tools-secondary',
-                                            'title' => Module::t('amosorganizzazioni', 'Accedi alla community associata a questa organizzazione'),
-                                        ]
+                                                    AmosIcons::show('globe'),
+                                                    ['/community/join', 'id' => $model->community_id],
+                                                    [
+                                                        'class' => 'btn btn-tools-secondary',
+                                                        'title' => Module::t('amosorganizzazioni', 'Accedi alla community associata a questa organizzazione'),
+                                                    ]
                                     );
                                     break;
                             }
@@ -695,8 +668,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return array
      */
-    public function getUserNetworkWidgetColumns()
-    {
+    public function getUserNetworkWidgetColumns() {
         $columns = [];
 
         $columns['logo_id'] = [
@@ -714,6 +686,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
             }
         ];
 
+        $columns[] = 'profilo.name';
         if ($this->organizzazioniModule->enableProfiloEntiType === true) {
             $columns['profilo.profilo_enti_type_id'] = [
                 'attribute' => 'profilo.profilo_enti_type_id',
@@ -721,10 +694,30 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
             ];
         }
 
-        $columns[] = 'profilo.name';
+//        $columns[] = [
+//            'attribute' => 'profilo.createdUserProfile.created_by',
+//            'value' => 'profilo.createdUserProfile.nomeCognome'
+//        ];
+
         $columns[] = [
-            'attribute' => 'profilo.createdUserProfile.created_by',
-            'value' => 'profilo.createdUserProfile.nomeCognome'
+            'attribute' => 'roleCommunity',
+            'label' => Module::t('amosorganizzazioni', 'Ruolo'),
+            'value' => function ($model) {
+                // return Module::t('amosorganizzazioni', $model->role);
+                $profilo = $model->profilo;
+                if (!empty($profilo)) {
+                    $communityId = $profilo->community_id;
+                    $communityUserMm = \open20\amos\community\models\CommunityUserMm::find()
+                            ->andWhere(['community_id' => $communityId])
+                            ->andWhere(['user_id' => $model->user_id])
+                            ->asArray()
+                            ->one();
+                    if (!empty($communityUserMm['role'])) {
+                        return Module::t('amosorganizzazioni', $communityUserMm['role']);
+                    }
+                }
+                return '';
+            }
         ];
 
         return $columns;
@@ -733,9 +726,8 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return string
      */
-    public function getUserNetworkWidgetActionColumnsTemplate()
-    {
-        return  '';
+    public function getUserNetworkWidgetActionColumnsTemplate() {
+        return '';
     }
 
     /**
@@ -745,21 +737,20 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param int $loggedUserId
      * @return array
      */
-    public function getUserNetworkWidgetActionColumns($model, $widgetUserId, $loggedUser, $loggedUserId)
-    {
-        return  [
+    public function getUserNetworkWidgetActionColumns($model, $widgetUserId, $loggedUser, $loggedUserId) {
+        return [
             'joinOrganizzation' => function ($url, $model) {
                 return Html::a(
-                    Module::t('amosorganizzazioni', '#view_details')
+                        Module::t('amosorganizzazioni', '#view_details')
                         . AmosIcons::show('sign-in'),
-                    Yii::$app->urlManager->createUrl([
-                        '/' . Module::getModuleName() . '/profilo/view',
-                        'id' => $model->profilo_id,
-                    ]),
-                    [
-                        'title' => Module::t('amosorganizzazioni', '#view_details'),
-                        'class' => 'btn btn-navigation-primary btn-join-community font08'
-                    ]
+                        Yii::$app->urlManager->createUrl([
+                            '/' . Module::getModuleName() . '/profilo/view',
+                            'id' => $model->profilo_id,
+                        ]),
+                        [
+                            'title' => Module::t('amosorganizzazioni', '#view_details'),
+                            'class' => 'btn btn-navigation-primary btn-join-community font08'
+                        ]
                 );
             },
             'deleteRelation' => function ($url, $model_mm) use ($loggedUser, $loggedUserId, $model, $widgetUserId) {
@@ -774,15 +765,15 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
                 ]);
 
                 if (
-                    (($loggedUserId == $widgetUserId) && \Yii::$app->user->can('REMOVE_ORGANIZZAZIONI_FROM_USER', ['model' => $model]) && (($model_mm->profilo->created_by != $loggedUserId) || $loggedUser->can('AMMINISTRATORE_ORGANIZZAZIONI'))) ||
-                    $loggedUser->can('AMMINISTRATORE_ORGANIZZAZIONI')
+                        (($loggedUserId == $widgetUserId) && \Yii::$app->user->can('REMOVE_ORGANIZZAZIONI_FROM_USER', ['model' => $model]) && (($model_mm->profilo->created_by != $loggedUserId) || $loggedUser->can('AMMINISTRATORE_ORGANIZZAZIONI'))) ||
+                        $loggedUser->can('AMMINISTRATORE_ORGANIZZAZIONI')
                 ) {
                     return Html::a(AmosIcons::show('close', ['class' => 'btn-delete-relation']),
-                        $urlDelete,
-                        [
-                            'title' => Module::t('amosorganizzazioni', '#delete'),
-                            'data-url-confirm' => Module::t('amosorganizzazioni', '#are_you_sure_cancel'),
-                        ]
+                                    $urlDelete,
+                                    [
+                                        'title' => Module::t('amosorganizzazioni', '#delete'),
+                                        'data-url-confirm' => Module::t('amosorganizzazioni', '#are_you_sure_cancel'),
+                                    ]
                     );
                 }
             }
@@ -792,57 +783,50 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return \yii\db\ActiveQuery category of content
      */
-    public function getCategory()
-    {
+    public function getCategory() {
         return null;
     }
 
     /**
      * @return string The classname of the generic dashboard widget to access the plugin
      */
-    public function getPluginWidgetClassname()
-    {
+    public function getPluginWidgetClassname() {
         return WidgetIconProfilo::class;
     }
 
     /**
      * @return ProfiloGrammar
      */
-    public function getGrammar()
-    {
+    public function getGrammar() {
         return new ProfiloGrammar();
     }
 
     /**
      * @return string The name that correspond to 'to validate' status for the content model
      */
-    public function getToValidateStatus()
-    {
+    public function getToValidateStatus() {
         return self::PROFILO_WORKFLOW_STATUS_TOVALIDATE;
     }
 
     /**
      * @return string The name that correspond to 'published' status for the content model
      */
-    public function getValidatedStatus()
-    {
+    public function getValidatedStatus() {
         return self::PROFILO_WORKFLOW_STATUS_VALIDATED;
     }
 
     /**
      * @return string The name that correspond to 'draft' status for the content model
      */
-    public function getDraftStatus()
-    {
-       return self::PROFILO_WORKFLOW_STATUS_DRAFT;
+    public function getDraftStatus() {
+        return self::PROFILO_WORKFLOW_STATUS_DRAFT;
     }
 
     /**
      * Get the user id used in network-users association table
      * @return int
      */
-    public function getUserId()
-    {
+    public function getUserId() {
         return Yii::$app->getUser()->id;
     }
 
@@ -850,8 +834,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * Get the name of the table storing network-users associations
      * @return string
      */
-    public function getMmTableName()
-    {
+    public function getMmTableName() {
         return ProfiloUserMm::tableName();
     }
 
@@ -859,8 +842,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * Get the name of field that contains user id in network-users association table
      * @return string
      */
-    public function getMmNetworkIdFieldName()
-    {
+    public function getMmNetworkIdFieldName() {
         return 'profilo_id';
     }
 
@@ -868,8 +850,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * Get the name of field that contains network id in network-users association table
      * @return string
      */
-    public function getMmUserIdFieldName()
-    {
+    public function getMmUserIdFieldName() {
         return 'user_id';
     }
 
@@ -879,16 +860,15 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param int $userId
      * @return bool
      */
-    public function isNetworkUser($networkId, $userId = null)
-    {
+    public function isNetworkUser($networkId, $userId = null) {
         if (!isset($userId)) {
             $userId = $this->getUserId();
         }
         /** @var ProfiloUserMm $mmModel */
         $mmModel = $this->organizzazioniModule->createModel('ProfiloUserMm');
         $mmRow = $mmModel::findOne([
-            $this->getMmNetworkIdFieldName() => $networkId,
-            $this->getMmUserIdFieldName() => $userId,
+                    $this->getMmNetworkIdFieldName() => $networkId,
+                    $this->getMmUserIdFieldName() => $userId,
         ]);
         if (!is_null($mmRow)) {
             return true;
@@ -902,8 +882,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param int $networkId
      * @return bool
      */
-    public function isValidated($networkId = null)
-    {
+    public function isValidated($networkId = null) {
         return true;
     }
 
@@ -911,8 +890,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * Return classname of the MM table connecting user and network
      * @return string
      */
-    public function getMmClassName()
-    {
+    public function getMmClassName() {
         return $this->organizzazioniModule->model('ProfiloUserMm');
     }
 
@@ -921,8 +899,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param bool $isUpdate
      * @return mixed
      */
-    public function getUserNetworkWidget($userId = null, $isUpdate = false)
-    {
+    public function getUserNetworkWidget($userId = null, $isUpdate = false) {
         /** @var AmosAdmin $adminModule */
         $adminModule = AmosAdmin::instance();
         $organizationsModuleName = $adminModule->getOrganizationModuleName();
@@ -938,16 +915,14 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return string
      */
-    public static function getUserNetworkWidgetOrganizzazioniClassName()
-    {
+    public static function getUserNetworkWidgetOrganizzazioniClassName() {
         return UserNetworkWidgetOrganizzazioni::class;
     }
 
     /**
      * @return array list of statuses that for cwh is validated
      */
-    public function getCwhValidationStatuses()
-    {
+    public function getCwhValidationStatuses() {
         return [];
     }
 
@@ -955,8 +930,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * Get Id of configuration record for network model Profilo
      * @return int $cwhConfigId
      */
-    public static function getCwhConfigId()
-    {
+    public static function getCwhConfigId() {
         // Default network configuration id = 7 for organizzazioni
         $cwhConfigId = 7;
         $cwhConfig = CwhConfig::findOne(['tablename' => self::tableName()]);
@@ -974,8 +948,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param ProfiloUserMm $profiloUserMmRow
      * @param bool|false $delete - if true remove all permission (case deletion user-community association)
      */
-    public function setCwhAuthAssignments($profiloUserMmRow, $delete = false)
-    {
+    public function setCwhAuthAssignments($profiloUserMmRow, $delete = false) {
         /** @var AmosCwh $cwhModule */
         $cwhModule = Yii::$app->getModule("cwh");
         $cwhNodeId = self::tableName() . '-' . $this->id;
@@ -983,10 +956,10 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
         $cwhConfigId = self::getCwhConfigId();
 
         $cwhPermissions = CwhAuthAssignment::find()->andWhere([
-            'user_id' => $userId,
-            'cwh_config_id' => $cwhConfigId,
-            'cwh_network_id' => $this->id
-        ])->all();
+                    'user_id' => $userId,
+                    'cwh_config_id' => $cwhConfigId,
+                    'cwh_network_id' => $this->id
+                ])->all();
 
         if ($delete) {
             if (!empty($cwhPermissions)) {
@@ -1048,8 +1021,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return string The name of model validator role
      */
-    public function getValidatorRole()
-    {
+    public function getValidatorRole() {
         return strtoupper('PROFILO_VALIDATOR');
     }
 
@@ -1057,8 +1029,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * Array containing the possible roles of a community Member
      * @return array
      */
-    public function getContextRoles()
-    {
+    public function getContextRoles() {
         $context_roles = [
             self::ORGANIZZAZIONI_MANAGER,
             self::ORGANIZZAZIONI_PARTICIPANT
@@ -1071,18 +1042,15 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * The name of the basic member role
      * @return string
      */
-    public function getBaseRole()
-    {
+    public function getBaseRole() {
         return self::ORGANIZZAZIONI_PARTICIPANT;
     }
-
 
     /**
      * The name of the greatest role a member can have
      * @return string
      */
-    public function getManagerRole()
-    {
+    public function getManagerRole() {
         return self::ORGANIZZAZIONI_MANAGER;
     }
 
@@ -1091,8 +1059,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param string $role
      * @return array
      */
-    public function getRolePermissions($role)
-    {
+    public function getRolePermissions($role) {
         switch ($role) {
             case self::ORGANIZZAZIONI_MANAGER:
                 return ['CWH_PERMISSION_CREATE', 'CWH_PERMISSION_VALIDATE'];
@@ -1111,8 +1078,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param string $role
      * @return string
      */
-    public function getNextRole($role)
-    {
+    public function getNextRole($role) {
         switch ($role) {
             case self::ORGANIZZAZIONI_MANAGER :
                 return self::ORGANIZZAZIONI_PARTICIPANT;
@@ -1130,8 +1096,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * The community created by the context model (community related to project-management, events or a community itself)
      * @return Community
      */
-    public function getCommunityModel()
-    {
+    public function getCommunityModel() {
         return $this->community;
     }
 
@@ -1139,8 +1104,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * For m2m widget actions: return the plugin module name to construct redirect URL
      * @return string
      */
-    public function getPluginModule()
-    {
+    public function getPluginModule() {
         return 'organizzazioni';
     }
 
@@ -1148,8 +1112,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * For m2m widget actions: return the plugin controller name to construct redirect URL
      * @return string
      */
-    public function getPluginController()
-    {
+    public function getPluginController() {
         return 'organizzazioni';
     }
 
@@ -1157,8 +1120,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * For m2m widget actions: return the controller action name to construct redirect URL
      * @return string
      */
-    public function getRedirectAction()
-    {
+    public function getRedirectAction() {
         return 'view';
     }
 
@@ -1168,8 +1130,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param integer $communityId Id of the community created by the context model
      * @return ActiveQuery
      */
-    public function getAdditionalAssociationTargetQuery($communityId)
-    {
+    public function getAdditionalAssociationTargetQuery($communityId) {
         /** @var ActiveQuery $communityUserMms */
         $communityUserMms = CommunityUserMm::find()->andWhere(['community_id' => $communityId]);
         return User::find()->andFilterWhere(['not in', 'id', $communityUserMms->select('user_id')]);
@@ -1178,27 +1139,24 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     // End Bloc x Community
 
 
-    public function getNameField()
-    {
+    public function getNameField() {
         return $this->name;
     }
 
     /**
      * @return \yii\db\ActiveQuery
      */
-    public function getOperativeHeadquarter()
-    {
+    public function getOperativeHeadquarter() {
         return $this->hasOne($this->organizzazioniModule->createModel('ProfiloSediOperative')->className(), ['profilo_id' => 'id'])
-            ->andWhere(['profilo_sedi_type_id' => ProfiloSediTypes::TYPE_OPERATIVE_HEADQUARTER])
-            ->andWhere(['active' => 1])
-            ->andWhere(['is_main' => 1]);
+                        ->andWhere(['profilo_sedi_type_id' => ProfiloSediTypes::TYPE_OPERATIVE_HEADQUARTER])
+                        ->andWhere(['active' => 1])
+                        ->andWhere(['is_main' => 1]);
     }
 
     /**
      * @return \yii\db\ActiveQuery
      */
-    public function getSedeIndirizzo()
-    {
+    public function getSedeIndirizzo() {
         if ($this->organizzazioniModule->oldStyleAddressEnabled) {
             return null;
         }
@@ -1208,18 +1166,17 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return string
      */
-    public function getAddressField()
-    {
+    public function getAddressField() {
         if (!$this->organizzazioniModule->oldStyleAddressEnabled) {
             if (is_null($this->sedeIndirizzo)) {
                 return '-';
             }
 
             return ($this->sedeIndirizzo->postal_code ? '(' . $this->sedeIndirizzo->postal_code . ')' : '') .
-                ($this->sedeIndirizzo->region ? ' ' . $this->sedeIndirizzo->region : '') .
-                ($this->sedeIndirizzo->city ? ' ' . $this->sedeIndirizzo->city : '') .
-                ($this->sedeIndirizzo->address ? ' ' . $this->sedeIndirizzo->address : '') .
-                ($this->sedeIndirizzo->street_number ? ' ' . $this->sedeIndirizzo->street_number : '');
+                    ($this->sedeIndirizzo->region ? ' ' . $this->sedeIndirizzo->region : '') .
+                    ($this->sedeIndirizzo->city ? ' ' . $this->sedeIndirizzo->city : '') .
+                    ($this->sedeIndirizzo->address ? ' ' . $this->sedeIndirizzo->address : '') .
+                    ($this->sedeIndirizzo->street_number ? ' ' . $this->sedeIndirizzo->street_number : '');
         } else {
             $operativeHeadquarter = $this->operativeHeadquarter;
             return (!is_null($operativeHeadquarter) ? $operativeHeadquarter->getOldStyleAddress() : '-');
@@ -1229,8 +1186,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return array
      */
-    public function getAddressFieldAsArray()
-    {
+    public function getAddressFieldAsArray() {
         if ($this->organizzazioniModule->oldStyleAddressEnabled) {
             $operativeHeadquarter = $this->operativeHeadquarter;
             if (!is_null($operativeHeadquarter)) {
@@ -1252,17 +1208,19 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
                 'address' => $this->sedeIndirizzo->address,
                 'street_number' => $this->sedeIndirizzo->street_number
             ];
+        } elseif (!empty($this->mainOperativeHeadquarterAddress)) {
+            $data = $this->getGooglePlaceInfo($this->mainOperativeHeadquarterAddress);
+            return $data->result->formatted_address;
         } else {
             return null;
         }
     }
 
     /**
-     * @param array $addressArray
+     * @param array|string $addressArray
      * @return string
      */
-    private function getAddressForView($addressArray)
-    {
+    private function getAddressForView($addressArray) {
         $headquarterAddress = "-";
         $addressFieldAsArray = $addressArray;
         if (!empty($addressFieldAsArray) && is_array($addressFieldAsArray)) {
@@ -1296,6 +1254,8 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
             if (empty($headquarterAddress)) {
                 $headquarterAddress = "-";
             }
+        } elseif (!empty($addressFieldAsArray) && is_string($addressFieldAsArray)) {
+            $headquarterAddress = $addressFieldAsArray;
         }
         return $headquarterAddress;
     }
@@ -1303,8 +1263,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return string
      */
-    public function getAddressFieldForView()
-    {
+    public function getAddressFieldForView() {
         if ($this->organizzazioniModule->oldStyleAddressEnabled) {
             return (!is_null($this->operativeHeadquarter) ? $this->operativeHeadquarter->getOldStyleAddress() : '-');
         }
@@ -1314,19 +1273,17 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return \yii\db\ActiveQuery
      */
-    public function getLegalHeadquarter()
-    {
+    public function getLegalHeadquarter() {
         return $this->hasOne($this->organizzazioniModule->createModel('ProfiloSediLegal')->className(), ['profilo_id' => 'id'])
-            ->andWhere(['profilo_sedi_type_id' => ProfiloSediTypes::TYPE_LEGAL_HEADQUARTER])
-            ->andWhere(['active' => 1])
-            ->andWhere(['is_main' => 1]);
+                        ->andWhere(['profilo_sedi_type_id' => ProfiloSediTypes::TYPE_LEGAL_HEADQUARTER])
+                        ->andWhere(['active' => 1])
+                        ->andWhere(['is_main' => 1]);
     }
 
     /**
      * @return \yii\db\ActiveQuery
      */
-    public function getSedeLegaleIndirizzo()
-    {
+    public function getSedeLegaleIndirizzo() {
         if ($this->organizzazioniModule->oldStyleAddressEnabled) {
             return null;
         }
@@ -1336,18 +1293,17 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return string
      */
-    public function getAddressFieldSedeLegale()
-    {
+    public function getAddressFieldSedeLegale() {
         if (!$this->organizzazioniModule->oldStyleAddressEnabled) {
             if (is_null($this->sedeLegaleIndirizzo)) {
                 return '-';
             }
 
             return ($this->sedeLegaleIndirizzo->postal_code ? '(' . $this->sedeLegaleIndirizzo->postal_code . ')' : '') .
-                ($this->sedeLegaleIndirizzo->region ? ' ' . $this->sedeLegaleIndirizzo->region : '') .
-                ($this->sedeLegaleIndirizzo->city ? ' ' . $this->sedeLegaleIndirizzo->city : '') .
-                ($this->sedeLegaleIndirizzo->address ? ' ' . $this->sedeLegaleIndirizzo->address : '') .
-                ($this->sedeLegaleIndirizzo->street_number ? ' ' . $this->sedeLegaleIndirizzo->street_number : '');
+                    ($this->sedeLegaleIndirizzo->region ? ' ' . $this->sedeLegaleIndirizzo->region : '') .
+                    ($this->sedeLegaleIndirizzo->city ? ' ' . $this->sedeLegaleIndirizzo->city : '') .
+                    ($this->sedeLegaleIndirizzo->address ? ' ' . $this->sedeLegaleIndirizzo->address : '') .
+                    ($this->sedeLegaleIndirizzo->street_number ? ' ' . $this->sedeLegaleIndirizzo->street_number : '');
         } else {
             return (!is_null($this->legalHeadquarter) ? $this->legalHeadquarter->getOldStyleAddress() : '-');
         }
@@ -1356,8 +1312,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return array
      */
-    public function getAddressFieldSedeLegaleAsArray()
-    {
+    public function getAddressFieldSedeLegaleAsArray() {
         if ($this->organizzazioniModule->oldStyleAddressEnabled) {
             $legalHeadquarter = $this->legalHeadquarter;
             if (!is_null($legalHeadquarter)) {
@@ -1379,16 +1334,29 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
                 'address' => $this->sedeLegaleIndirizzo->address,
                 'street_number' => $this->sedeLegaleIndirizzo->street_number
             ];
+        } elseif (!empty($this->mainLegalHeadquarterAddress)) {
+            $data = $this->getGooglePlaceInfo($this->mainLegalHeadquarterAddress);
+            return $data->result->formatted_address;
         } else {
             return null;
         }
     }
 
+    private function getGooglePlaceInfo(string $address) {
+        $url = 'https://maps.googleapis.com/maps/api/place/details/json?' . http_build_query(array(
+                    'key' => Yii::$app->params['google-maps']['key'],
+                    'place_id' => $address,
+        ));
+
+        $json = file_get_contents($url);
+        $data = json_decode($json);
+        return $data;
+    }
+
     /**
      * @return string
      */
-    public function getAddressFieldSedeLegaleForView()
-    {
+    public function getAddressFieldSedeLegaleForView() {
         if ($this->organizzazioniModule->oldStyleAddressEnabled) {
             return (!is_null($this->legalHeadquarter) ? $this->legalHeadquarter->getOldStyleAddress() : '-');
         }
@@ -1398,16 +1366,14 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return bool
      */
-    public function isMunicipality()
-    {
+    public function isMunicipality() {
         return ($this->profilo_enti_type_id == ProfiloEntiType::TYPE_MUNICIPALITY);
     }
 
     /**
      * @return bool
      */
-    public function isOtherEntity()
-    {
+    public function isOtherEntity() {
         return ($this->profilo_enti_type_id == ProfiloEntiType::TYPE_OTHER_ENTITY);
     }
 
@@ -1418,8 +1384,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param array $usersId
      * @return array
      */
-    public function getListOfRecipients($networkIds = [], $usersId = [])
-    {
+    public function getListOfRecipients($networkIds = [], $usersId = []) {
         $query = new Query();
         /** @var Profilo $modelProfilo */
         $modelProfilo = $this->organizzazioniModule->createModel('Profilo');
@@ -1428,19 +1393,19 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
         $profiloTable = $modelProfilo::tableName();
         $profiloUserMmTable = $modelProfiloUserMm::tableName();
         $query->select([
-            "CONCAT('" . $profiloTable . "', '-', " . $profiloUserMmTable . ".profilo_id) AS objID",
-            $profiloTable . '.id', $profiloTable . '.name', $profiloTable . '.deleted_at',
-            $profiloUserMmTable . '.profilo_id', $profiloUserMmTable . '.profilo_id AS reference',
-            $profiloUserMmTable . '.deleted_at'
-        ])
-            ->from(static::tableName())
-            ->leftJoin($profiloUserMmTable, $profiloUserMmTable . '.profilo_id = ' . $profiloTable . '.id
+                    "CONCAT('" . $profiloTable . "', '-', " . $profiloUserMmTable . ".profilo_id) AS objID",
+                    $profiloTable . '.id', $profiloTable . '.name', $profiloTable . '.deleted_at',
+                    $profiloUserMmTable . '.profilo_id', $profiloUserMmTable . '.profilo_id AS reference',
+                    $profiloUserMmTable . '.deleted_at'
+                ])
+                ->from(static::tableName())
+                ->leftJoin($profiloUserMmTable, $profiloUserMmTable . '.profilo_id = ' . $profiloTable . '.id
         AND ' . $profiloUserMmTable . '.deleted_at IS NULL')
-            ->where([$profiloTable . '.id' => $networkIds])
-            ->andWhere([
-                $profiloUserMmTable . '.user_id' => $usersId,
-                $profiloTable . '.deleted_at' => null,
-            ]);
+                ->where([$profiloTable . '.id' => $networkIds])
+                ->andWhere([
+                    $profiloUserMmTable . '.user_id' => $usersId,
+                    $profiloTable . '.deleted_at' => null,
+        ]);
         return $query->all();
     }
 
@@ -1452,8 +1417,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @return bool
      * @throws AmosException
      */
-    public function userIsEmployee($userId = null)
-    {
+    public function userIsEmployee($userId = null) {
         if (is_null($userId)) {
             $userId = Yii::$app->user->id;
         }
@@ -1471,11 +1435,10 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
         return ($profiloUsersCount > 0);
     }
 
-	 /**
+    /**
      * @return array
      */
-    public function getStatusToRenderToHide()
-    {
+    public function getStatusToRenderToHide() {
         $statusToRender = [
             self::PROFILO_WORKFLOW_STATUS_DRAFT => Module::t('amosorganizzazioni', 'Modifica in corso'),
         ];
@@ -1493,10 +1456,9 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
             $hideDraftStatus = [];
         } else {
             $statusToRender = ArrayHelper::merge($statusToRender, [
-                self::PROFILO_WORKFLOW_STATUS_TOVALIDATE => Module::t('amosorganizzazioni', 'Richiedi pubblicazione'),
+                        self::PROFILO_WORKFLOW_STATUS_TOVALIDATE => Module::t('amosorganizzazioni', 'Richiedi pubblicazione'),
             ]);
             $hideDraftStatus[] = self::PROFILO_WORKFLOW_STATUS_VALIDATED;
-
         }
         return ['statusToRender' => $statusToRender, 'hideDraftStatus' => $hideDraftStatus];
     }
@@ -1504,16 +1466,14 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @return boolean
      */
-    public function hasSubNetworks()
-    {
+    public function hasSubNetworks() {
         return true;
     }
 
     /**
      * @inheritdoc
      */
-    public function getWorkflowBaseStatusLabel()
-    {
+    public function getWorkflowBaseStatusLabel() {
         $status = parent::getWorkflowBaseStatusLabel();
         return ((strlen($status) > 0) ? Module::t('amosorganizzazioni', $status) : '-');
     }
@@ -1521,8 +1481,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @inheritdoc
      */
-    public function getWorkflowStatusLabel()
-    {
+    public function getWorkflowStatusLabel() {
         $status = parent::getWorkflowStatusLabel();
         return ((strlen($status) > 0) ? Module::t('amosorganizzazioni', $status) : '-');
     }
@@ -1532,8 +1491,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @param string $uniqueSecretCode
      * @return Profilo|null
      */
-    public static function findBySecretCode($uniqueSecretCode)
-    {
+    public static function findBySecretCode($uniqueSecretCode) {
         return static::findOne(['unique_secret_code' => $uniqueSecretCode]);
     }
 
@@ -1542,8 +1500,7 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @return string
      * @throws \yii\base\Exception
      */
-    public function generateUniqueSecretCode()
-    {
+    public function generateUniqueSecretCode() {
         do {
             $uniqueSecretCode = 'org-' . Yii::$app->security->generateRandomString(self::UNIQUE_SECRET_CODE_LEN);
             $uniqueSecretCodeExists = static::findBySecretCode($uniqueSecretCode);
@@ -1554,24 +1511,21 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
     /**
      * @inheritdoc
      */
-    public function getModelModuleName()
-    {
+    public function getModelModuleName() {
         return 'organizzazioni';
     }
 
     /**
      * @inheritdoc
      */
-    public function getModelControllerName()
-    {
+    public function getModelControllerName() {
         return 'profilo';
     }
 
     /**
      *
      */
-    public function createCommunityOrganizzazione($communityType)
-    {
+    public function createCommunityOrganizzazione($communityType) {
         if (is_null($this->community_id)) {
             $managerStatus = CommunityUserMm::STATUS_ACTIVE; //$this->getManagerStatus($model, $oldAttributes);
 
@@ -1606,16 +1560,16 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
 
             if ($this->save(false) && $ok) {
                 Yii::$app->getSession()->addFlash(
-                    'success',
-                    Module::t('amosorganizzazioni', '#community_create_success')
+                        'success',
+                        Module::t('amosorganizzazioni', '#community_create_success')
                 );
             } else {
                 Yii::$app->getSession()->addFlash('danger', Module::t('amosorganizzazioni', '#community_create_error'));
             }
         } else {
             Yii::$app->getSession()->addFlash(
-                'info',
-                Module::t('amosorganizzazioni', '#community_create_already_exists')
+                    'info',
+                    Module::t('amosorganizzazioni', '#community_create_already_exists')
             );
         }
     }
@@ -1625,9 +1579,9 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @throws \Throwable
      * @throws \yii\db\StaleObjectException
      */
-    public function removeMembershipFromCommunities($user_id){
+    public function removeMembershipFromCommunities($user_id) {
         $community = $this->community;
-        if($community){
+        if ($community) {
             $this->recursiveRemoveMembershipFromCommunitiesDelete($community->id, $user_id);
         }
     }
@@ -1639,22 +1593,45 @@ class Profilo extends \open20\amos\organizzazioni\models\base\Profilo implements
      * @throws \Throwable
      * @throws \yii\db\StaleObjectException
      */
-    public function recursiveRemoveMembershipFromCommunitiesDelete($community_id, $user_id){
+    public function recursiveRemoveMembershipFromCommunitiesDelete($community_id, $user_id) {
         $currentCommunity = Community::findOne($community_id);
         $children = Community::find()->andWhere(['parent_id' => $community_id])->all();
 
-        /** @var  $node Community*/
+        /** @var  $node Community */
         foreach ($children as $community) {
             $this->recursiveRemoveMembershipFromCommunitiesDelete($community->id, $user_id);
         }
         //DELETE user assigned and the node
         $members = $currentCommunity->getCommunityUserMms()->andWhere(['community_user_mm.user_id' => $user_id])->all();
-        if($members){
-            foreach ($members as $member){
-            $member->delete();
+        if ($members) {
+            foreach ($members as $member) {
+                $member->delete();
             }
-
         }
         return true;
+    }
+
+    public function getAssociationTargetQuery($id = null) {
+        if (!is_null($id)) {
+            $this->id = $id;
+        }
+        $userNetworkIds = $this->getNetworkUserMms()->select($this->getMmUserIdFieldName())->column();
+        /** @var ActiveQuery $userQuery */
+        $userQuery = User::find()
+                ->andFilterWhere(['not in', User::tableName() . '.id', $userNetworkIds])
+                ->joinWith('userProfile')
+                ->andWhere(['is not', UserProfile::tableName() . '.id', null])
+                ->andWhere([User::tableName() . '.status' => User::STATUS_ACTIVE])
+                ->andWhere([UserProfile::tableName() . '.attivo' => UserProfile::STATUS_ACTIVE])
+                ->orderBy(['cognome' => SORT_ASC, 'nome' => SORT_ASC]);
+
+        return $userQuery;
+    }
+
+    /**
+     * @return ActiveQuery
+     */
+    public function getNetworkUserMms() {
+        return $this->hasMany($this->getMmClassName(), [$this->getMmNetworkIdFieldName() => 'id']);
     }
 }

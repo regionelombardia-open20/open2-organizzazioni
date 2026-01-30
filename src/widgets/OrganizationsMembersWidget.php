@@ -35,8 +35,8 @@ use yii\widgets\PjaxAsset;
  * Class OrganizationsMembersWidget
  * @package open20\amos\organizzazioni\widgets
  */
-class OrganizationsMembersWidget extends Widget
-{
+class OrganizationsMembersWidget extends Widget {
+
     /**
      * @var Profilo $model
      */
@@ -52,6 +52,7 @@ class OrganizationsMembersWidget extends Widget
      * @var array Array of roles to show
      */
     public $showRoles = null;
+    public $viewRoleCommunity = false;
 
     /**
      * @var bool $showAdditionalAssociateButton Set to true if another 'invite user' button is required
@@ -142,6 +143,7 @@ class OrganizationsMembersWidget extends Widget
      * @var string
      */
     public $labelAssociate = '';
+
     /**
      * @var string
      */
@@ -166,17 +168,14 @@ class OrganizationsMembersWidget extends Widget
     /**
      * @throws InvalidConfigException
      */
-    public function init()
-    {
+    public function init() {
         parent::init();
 
         if (!$this->model) {
             throw new InvalidConfigException($this->throwErrorMessage('model'));
         }
 
-        $this->delete_member_message = $this->delete_member_message
-            ? $this->delete_member_message
-            : Module::t('amosorganizzazioni', '#organizations_members_widget_delete_message');
+        $this->delete_member_message = $this->delete_member_message ? $this->delete_member_message : Module::t('amosorganizzazioni', '#organizations_members_widget_delete_message');
         $this->organizationsModule = Module::instance();
     }
 
@@ -184,26 +183,22 @@ class OrganizationsMembersWidget extends Widget
      * @param string $field
      * @return string
      */
-    protected function throwErrorMessage($field)
-    {
+    protected function throwErrorMessage($field) {
         return Module::t(
-            'amosorganizzazioni',
-            'Wrong widget configuration: missing field {field}',
-            ['field' => $field]
+                        'amosorganizzazioni',
+                        'Wrong widget configuration: missing field {field}',
+                        ['field' => $field]
         );
     }
 
     /**
      * @inheritdoc
      */
-    public function run()
-    {
+    public function run() {
         $gridId = $this->gridId
-            . (!empty($this->showRoles)
-                ? '-'
-                    . implode('-', $this->showRoles)
-                : ''
-            );
+                . (!empty($this->showRoles) ? '-'
+                . implode('-', $this->showRoles) : ''
+                );
 
         $model = $this->model;
         $params = [];
@@ -235,10 +230,8 @@ class OrganizationsMembersWidget extends Widget
         ]);
 
         $searchPostName = 'searchEmployeeName'
-            . (!empty($this->showRoles)
-                ? implode('', $this->showRoles)
-                : ''
-            );
+                . (!empty($this->showRoles) ? implode('', $this->showRoles) : ''
+                );
 
         $js = JsUtility::getSearchM2mFirstGridJs($gridId, $url, $searchPostName);
         PjaxAsset::register($this->getView());
@@ -277,27 +270,48 @@ class OrganizationsMembersWidget extends Widget
                     /** @var \open20\amos\organizzazioni\models\ProfiloUserMm $model */
                     $surnameName = $model->user->userProfile->surnameName;
                     return Html::a(
-                        $surnameName,
-                        $model->user->userProfile->getFullViewUrl(),
-                        [
-                            'title' => Module::t(
-                                'amosorganizzazioni',
-                                'Apri il profilo di {nome_profilo}',
-                                ['nome_profilo' => $surnameName]
-                            )
-                        ]
+                            $surnameName,
+                            $model->user->userProfile->getFullViewUrl(),
+                            [
+                                'title' => Module::t(
+                                        'amosorganizzazioni',
+                                        'Apri il profilo di {nome_profilo}',
+                                        ['nome_profilo' => $surnameName]
+                                )
+                            ]
                     );
                 }
-            ],
-            [
-                'attribute' => 'user.email',
-                'label' => $emptyUser->getAttributeLabel('email')
-            ],
+            ]
+        ];
+
+        if ($this->viewRoleCommunity) {
+            $itemsMittente['roleCommunity'] = [
+                'attribute' => 'roleCommunity',
+                'label' => Module::t('amosorganizzazioni', 'Ruolo'),
+                'value' => function($model){
+                    $community = $model->profilo->community;                    
+                    $userCommunity = $community->getCommunityUserMms()->andWhere(['community_user_mm.user_id' => $model->user_id])->one();
+                    if(!empty($userCommunity)){
+                        return Module::t('amosorganizzazioni', $userCommunity->role);
+                    }
+                }
+            ];
+        }
+
+        $itemsMittente['user.email'] = [
+            'attribute' => 'user.email',
+            'label' => $emptyUser->getAttributeLabel('email')
         ];
 
         $exportColumns = [
-            'user.userProfile.nome',
-            'user.userProfile.cognome',
+            'user.userProfile.nameSurname' => [
+                'attribute' => 'user.userProfile.nameSurname',
+                'label' => Module::t('amosorganizzazioni', 'Nome Cognome'),
+                'value' => function ($model) {
+                    /** @var \open20\amos\organizzazioni\models\ProfiloUserMm $model */
+                    return Module::t('amosorganizzazioni', $model->user->userProfile->nome . " " . $model->user->userProfile->cognome);
+                }
+            ],
             'user.email' => [
                 'attribute' => 'user.email',
                 'label' => Module::t('amosorganizzazioni', 'Email')
@@ -318,7 +332,11 @@ class OrganizationsMembersWidget extends Widget
                 ],
                 'value' => function ($model) {
                     /** @var \open20\amos\organizzazioni\models\ProfiloUserMm $model */
-                    return Module::t('amosorganizzazioni', $model->status);
+                    if ($model->status == 'ACTIVE') {
+                        return Module::t('amosorganizzazioni', 'Validato' );
+                    }else{
+                        return Module::t('amosorganizzazioni', 'In validazione' );
+                    }
                 }
             ];
             $exportColumns['status'] = [
@@ -389,15 +407,15 @@ class OrganizationsMembersWidget extends Widget
                 $status = $model->status;
                 $createUrlParams = [
                     '/organizzazioni/profilo/accept-user',
-                    'profiloId' => $model->profilo_id,
+                    'profiloId' => Yii::$app->request->get('id'),
                     'userId' => $model->user_id
                 ];
                 $btn = '';
                 if ($status == ProfiloUserMm::STATUS_WAITING_OK_ORGANIZATION_REFEREE) {
                     $btn = Html::a(
-                        Module::t('amosorganizzazioni', 'Accept user'),
-                        Yii::$app->urlManager->createUrl($createUrlParams),
-                        ['class' => 'btn btn-primary', 'style' => 'font-size: 0.8em']
+                                    Module::t('amosorganizzazioni', 'Accept user'),
+                                    Yii::$app->urlManager->createUrl($createUrlParams),
+                                    ['class' => 'btn btn-primary', 'style' => 'font-size: 0.8em']
                     );
                 }
                 return $btn;
@@ -407,14 +425,14 @@ class OrganizationsMembersWidget extends Widget
                 $btn = '';
                 $createUrlParams = [
                     '/organizzazioni/profilo/reject-user',
-                    'profiloId' => $model->profilo_id,
+                    'profiloId' =>Yii::$app->request->get('id'),
                     'userId' => $model->user_id
                 ];
                 if ($model->status == ProfiloUserMm::STATUS_WAITING_OK_ORGANIZATION_REFEREE) {
                     $btn = Html::a(
-                        Module::t('amosorganizzazioni', 'Reject user'),
-                        Yii::$app->urlManager->createUrl($createUrlParams),
-                        ['class' => 'btn btn-primary', 'style' => 'font-size: 0.8em']
+                                    Module::t('amosorganizzazioni', 'Reject user'),
+                                    Yii::$app->urlManager->createUrl($createUrlParams),
+                                    ['class' => 'btn btn-primary', 'style' => 'font-size: 0.8em']
                     );
                 }
                 return $btn;
@@ -422,26 +440,26 @@ class OrganizationsMembersWidget extends Widget
             'deleteRelation' => function ($url, $model) {
                 /** @var \open20\amos\organizzazioni\models\ProfiloUserMm $model */
                 $url = '/organizzazioni/profilo/elimina-m2m';
-                $profilo = $model->profilo;
+                $profilo = Profilo::findOne(Yii::$app->request->get('id'));
                 $targetId = $model->user_id;
                 $urlDelete = Yii::$app->urlManager->createUrl(
-                    [
-                        $url,
-                        'id' => $profilo->id,
-                        'targetId' => $targetId,
-                        'redirectAction' => \yii\helpers\Url::current()
-                    ]
+                        [
+                            $url,
+                            'id' => $profilo->id,
+                            'targetId' => $targetId,
+                            'redirectAction' => \yii\helpers\Url::current()
+                        ]
                 );
                 $loggedUser = Yii::$app->getUser();
                 if ($loggedUser->can('ADD_EMPLOYEE_TO_ORGANIZATION_PERMISSION', ['model' => $this->model])) {
                     $btnDelete = Html::a(
-                        AmosIcons::show('close', ['class' => '']),
-                        $urlDelete,
-                        [
-                            'title' => Module::t('amosorganizzazioni', '#organizations_members_widget_delete_title'),
-                            'data-confirm' => $this->delete_member_message,
-                            'class' => 'btn btn-danger-inverse'
-                        ]
+                                    AmosIcons::show('close', ['class' => '']),
+                                    $urlDelete,
+                                    [
+                                        'title' => Module::t('amosorganizzazioni', '#organizations_members_widget_delete_title'),
+                                        'data-confirm' => $this->delete_member_message,
+                                        'class' => 'btn btn-danger-inverse'
+                                    ]
                     );
                     if (($profilo->created_by == $model->user_id) && !$loggedUser->can("ADMIN")) {
                         $btnDelete = '';
@@ -482,28 +500,28 @@ class OrganizationsMembersWidget extends Widget
             if (!empty($searchName)) {
                 $userProfileTable = UserProfile::tableName();
                 $query->andWhere(
-                    [
-                        'or',
-                        ['like', $userProfileTable . '.nome', $searchName],
-                        ['like', $userProfileTable . '.cognome', $searchName],
                         [
-                            'like',
-                            "CONCAT( " . $userProfileTable . ".nome , ' ', " . $userProfileTable . ".cognome )",
-                            $searchName
-                        ],
-                        [
-                            'like',
-                            "CONCAT( " . $userProfileTable . ".cognome , ' ', " . $userProfileTable . ".nome )",
-                            $searchName
+                            'or',
+                            ['like', $userProfileTable . '.nome', $searchName],
+                            ['like', $userProfileTable . '.cognome', $searchName],
+                            [
+                                'like',
+                                "CONCAT( " . $userProfileTable . ".nome , ' ', " . $userProfileTable . ".cognome )",
+                                $searchName
+                            ],
+                            [
+                                'like',
+                                "CONCAT( " . $userProfileTable . ".cognome , ' ', " . $userProfileTable . ".nome )",
+                                $searchName
+                            ]
                         ]
-                    ]
                 );
             }
         }
         $roleName = $this->filterForRole;
         if (!empty($roleName)) {
             $query->leftJoin('auth_assignment', 'auth_assignment.user_id = user.id')
-                ->andWhere(['auth_assignment.item_name' => $roleName]);
+                    ->andWhere(['auth_assignment.item_name' => $roleName]);
         }
 
         /** @var \open20\amos\invitations\Module $invitationsModule */
@@ -517,11 +535,11 @@ class OrganizationsMembersWidget extends Widget
             '/invitations/invitation/index' . (\Yii::$app->user->can('INVITATIONS_ADMINISTRATOR') ? '-all' : '') . '/',
             'moduleName' => Module::getModuleName()
         ];
-        
+
         if (!empty($this->filterCategoryInvitation)) {
             $createNewTargetUrl['category'] = $this->filterCategoryInvitation;
         }
-        
+
         if ($this->organizationsModule->enableUniqueSecretCodeForInvitation) {
             $createNewTargetUrl['contextModelId'] = $model->unique_secret_code;
             $createNewTargetUrl['registerAction'] = 'register-with-code';
@@ -533,75 +551,68 @@ class OrganizationsMembersWidget extends Widget
         if (!empty($roleName)) {
             $targetUrlParams = ['role_name' => $roleName];
         }
-        
+
         if (!empty($this->redirectUrlAfterAssociate)) {
             $targetUrlParams = ArrayHelper::merge($targetUrlParams, ['redirectUrlAfterAssociate' => $this->redirectUrlAfterAssociate]);
         }
-        
+
         if (!empty($this->userStatusAssociate)) {
             $targetUrlParams['userStatus'] = $this->userStatusAssociate;
         }
-        
 
         $widget = M2MWidget::widget([
-            'model' => $model,
-            'modelId' => $model->id,
-            'modelData' => $query,
-            'overrideModelDataArr' => true,
-            'exportMittenteConfig' => [
-                'exportEnabled' => true,
-                'exportColumns' => $exportColumns
-            ],
-            'forceListRender' => true,
-            'gridId' => $gridId,
-            'firstGridSearch' => true,
-            'isModal' => $this->enableModal,
-            'createAdditionalAssociateButtonsEnabled' => false,
-            'disableCreateButton' => (
-                !$invitationsModulePresent
-                || !Yii::$app->user->can('INVITATION_CREATE')
-            ),
-            'checkPermWithNewMethod' => false,
-            'btnAssociaLabel' => empty($this->labelAssociate)
-                ? Module::t('amosorganizzazioni', 'Associate employees')
-                : $this->labelAssociate,
-            'btnAssociaClass' => 'btn btn-primary m-l-5',
-            'createNewBtnLabel' => empty($this->labelCreateNewBtn)
-                ? Module::t('amosorganizzazioni', 'Invite employees')
-                : $this->labelCreateNewBtn,
-            'btnAdditionalAssociateLabel' => Module::t('amosorganizzazioni', 'Invite employees'),
-            'actionColumnsTemplate' => $actionColumnsTemplate,
-            'deleteRelationTargetIdField' => 'user_id',
-            'targetUrl' => '/organizzazioni/profilo/associa-m2m',
-            'targetUrlParams' => $targetUrlParams,
-            'additionalTargetUrl' => '/organizzazioni/profilo/additional-associate-m2m',
-            'createNewTargetUrl' => $createNewTargetUrl,
-            'moduleClassName' => Module::class,
-            'targetUrlController' => 'profilo',
-            'postName' => 'Profilo',
-            'postKey' => 'user',
-            'permissions' => [
-                'add' => $this->addPermission,
-                'manageAttributes' => $this->manageAttributesPermission
-            ],
-            'actionColumnsButtons' => $actionColumnButtons,
-            'itemsMittente' => $itemsMittente,
+                    'model' => $model,
+                    'modelId' => $model->id,
+                    'modelData' => $query,
+                    'overrideModelDataArr' => true,
+                    'exportMittenteConfig' => [
+                        'exportEnabled' => false,
+                        'exportColumns' => $exportColumns
+                    ],
+                    'forceListRender' => true,
+                    'gridId' => $gridId,
+                    'firstGridSearch' => false,
+                    'isModal' => $this->enableModal,
+                    'createAdditionalAssociateButtonsEnabled' => false,
+                    'disableCreateButton' => (
+                    !$invitationsModulePresent || !Yii::$app->user->can('INVITATION_CREATE')
+                    ),
+                    'checkPermWithNewMethod' => false,
+                    'btnAssociaLabel' => empty($this->labelAssociate) ? Module::t('amosorganizzazioni', 'Associate employees') : $this->labelAssociate,
+                    'btnAssociaClass' => 'btn btn-primary m-l-5',
+                    'createNewBtnLabel' => empty($this->labelCreateNewBtn) ? Module::t('amosorganizzazioni', 'Invite employees') : $this->labelCreateNewBtn,
+                    'btnAdditionalAssociateLabel' => Module::t('amosorganizzazioni', 'Invite employees'),
+                    'actionColumnsTemplate' => $actionColumnsTemplate,
+                    'deleteRelationTargetIdField' => 'user_id',
+                    'targetUrl' => '/organizzazioni/profilo/associa-m2m',
+                    'targetUrlParams' => $targetUrlParams,
+                    'additionalTargetUrl' => '/organizzazioni/profilo/additional-associate-m2m',
+                    'createNewTargetUrl' => $createNewTargetUrl,
+                    'moduleClassName' => Module::class,
+                    'targetUrlController' => 'profilo',
+                    'postName' => 'Profilo',
+                    'postKey' => 'user',
+                    'permissions' => [
+                        'add' => $this->addPermission,
+                        'manageAttributes' => $this->manageAttributesPermission
+                    ],
+                    'actionColumnsButtons' => $actionColumnButtons,
+                    'itemsMittente' => $itemsMittente,
         ]);
 
         return '<div id="'
-            . $gridId
-            . '" data-pjax-container="'
-            . $gridId
-            . '-pjax data-pjax-timeout="10000">'
-            . $widget
-            . '</div>';
+                . $gridId
+                . '" data-pjax-container="'
+                . $gridId
+                . '-pjax data-pjax-timeout="10000">'
+                . $widget
+                . '</div>';
     }
 
     /**
      * @return bool
      */
-    private function checkManager()
-    {
+    private function checkManager() {
         return true; // TODO FUTURE USE. For now return true. See community widget.
     }
 
@@ -611,12 +622,11 @@ class OrganizationsMembersWidget extends Widget
      * @return string
      * @throws \Exception
      */
-    public function getInviteUserToEventWidget($url, $model)
-    {
+    public function getInviteUserToEventWidget($url, $model) {
         if ($model->status == ProfiloUserMm::STATUS_ACTIVE) {
             /** @var \open20\amos\events\AmosEvents $eventsModule */
             $eventsModule = Yii::$app->getModule('events');
-            
+
             return $eventsModule->getInviteUserToEventWidget($model->user->userProfile);
         }
 
@@ -629,24 +639,20 @@ class OrganizationsMembersWidget extends Widget
      * @param type $model
      * @return type
      */
-    public function getSubscribeUserToFADCourseWidget($url, $model)
-    {
+    public function getSubscribeUserToFADCourseWidget($url, $model) {
         /** @var \open20\amos\moodle\AmosMoodle $moodleModule */
         $moodleModule = \Yii::$app->getModule('moodle');
         if (
-            !is_null($moodleModule)
-            && $moodleModule->hasMethod('getSubscribeUserToFADCourseWidget')
-            && $moodleModule->enableSubscribeUserToFADCourse
+                !is_null($moodleModule) && $moodleModule->hasMethod('getSubscribeUserToFADCourseWidget') && $moodleModule->enableSubscribeUserToFADCourse
         ) {
             if ($model->status == ProfiloUserMm::STATUS_ACTIVE) {
                 return $moodleModule->getSubscribeUserToFADCourseWidget(
-                    $model->user->userProfile,
-                    $model
+                                $model->user->userProfile,
+                                $model
                 );
             }
         }
 
         return '';
     }
-
 }

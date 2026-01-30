@@ -41,8 +41,7 @@ use yii\log\Logger;
  *
  * @package open20\amos\organizzazioni\controllers\base
  */
-class ProfiloController extends CrudController
-{
+class ProfiloController extends CrudController {
 
     /**
      * @var Module|null $organizzazioniModule
@@ -69,8 +68,7 @@ class ProfiloController extends CrudController
     /**
      * @inheritdoc
      */
-    public function init()
-    {
+    public function init() {
         $this->initDashboardTrait();
         $this->scope = null;
         $this->moduleCwh = Yii::$app->getModule('cwh');
@@ -117,8 +115,7 @@ class ProfiloController extends CrudController
     /**
      * @inheritdoc
      */
-    public function beforeAction($action)
-    {
+    public function beforeAction($action) {
         // TODO da pensare come rimuovere tutta sta roba facendo una classe
         // o interfaccia fatta bene contanto di adeguamento delle viste nei layout.
 
@@ -129,27 +126,27 @@ class ProfiloController extends CrudController
             $titleSection = ucfirst($grammar->getModelLabel());
             $urlLinkAll = '';
             $url = isset(\Yii::$app->params['linkConfigurations']['loginLinkCommon']) ?
-                \Yii::$app->params['linkConfigurations']['loginLinkCommon'] :
-                \Yii::$app->params['platform']['backendUrl']
-                . '/'
-                . AmosAdmin::getModuleName()
-                . '/security/login';
-            
+                    \Yii::$app->params['linkConfigurations']['loginLinkCommon'] :
+                    \Yii::$app->params['platform']['backendUrl']
+                    . '/'
+                    . AmosAdmin::getModuleName()
+                    . '/security/login';
+
             $ctaLoginRegister = Html::a(
-                Module::t('amosorganizzazioni', '#beforeActionCtaLoginRegister'),
-                $url,
-                [
-                    'title' => Module::t('amosorganizzazioni', '#click_to_access_or_register', [
-                        'platformName' => \Yii::$app->name
-                    ])
-                ]
+                            Module::t('amosorganizzazioni', '#beforeActionCtaLoginRegister'),
+                            $url,
+                            [
+                                'title' => Module::t('amosorganizzazioni', '#click_to_access_or_register', [
+                                    'platformName' => \Yii::$app->name
+                                ])
+                            ]
             );
-            
+
             $subTitleSection = Html::tag(
-                'p',
-                Module::t('amosorganizzazioni', '#beforeActionSubtitleSectionGuest', [
-                    'ctaLoginRegister' => $ctaLoginRegister
-                ])
+                            'p',
+                            Module::t('amosorganizzazioni', '#beforeActionSubtitleSectionGuest', [
+                                'ctaLoginRegister' => $ctaLoginRegister
+                            ])
             );
         } else {
             $titleSection = ucfirst($grammar->getModelLabel());
@@ -157,8 +154,8 @@ class ProfiloController extends CrudController
             $urlLinkAll = '/organizzazioni/profilo/index';
             $titleLinkAll = Module::t('amosorganizzazioni', '#view_organizations_list');
             $subTitleSection = Html::tag(
-                'p',
-                Module::t('amosorganizzazioni', '#beforeActionSubtitleSectionLogged')
+                            'p',
+                            Module::t('amosorganizzazioni', '#beforeActionSubtitleSectionLogged')
             );
         }
 
@@ -167,10 +164,10 @@ class ProfiloController extends CrudController
         $labelManage = Module::t('amosorganizzazioni', '#manage');
 
         $titleManage = Module::t('amosorganizzazioni', '#manage')
-            . ' '
-            . $grammar->getArticlePlural()
-            . ' '
-            . strtolower($grammar->getModelLabel());
+                . ' '
+                . $grammar->getArticlePlural()
+                . ' '
+                . strtolower($grammar->getModelLabel());
         $urlCreate = '/' . $this->model->getCreateUrl();
         $urlManage = null;
 
@@ -202,15 +199,15 @@ class ProfiloController extends CrudController
     /**
      * Override this to do operations before saving model and other.
      */
-    public function beforeSaveOperations()
-    {
+    public function beforeSaveOperations() {
+
     }
 
     /**
      * Override this to do operations after saving model and other.
      */
-    public function afterSaveOperations()
-    {
+    public function afterSaveOperations() {
+
     }
 
     /**
@@ -220,24 +217,22 @@ class ProfiloController extends CrudController
      * @return string
      * @throws \yii\web\NotFoundHttpException
      */
-    public function actionIndex($layout = null)
-    {
+    public function actionIndex($layout = null) {
         Url::remember();
         Yii::$app->view->params['textHelp']['filename'] = 'organizzazioni_dashboard_description';
         if (
-            $this->organizzazioniModule->enableWorkflow
-            && !Yii::$app->user->can('AMMINISTRATORE_ORGANIZZAZIONI')
+                $this->organizzazioniModule->enableWorkflow && !Yii::$app->user->can('AMMINISTRATORE_ORGANIZZAZIONI')
         ) {
             $this->setDataProvider(
-                $this->modelSearch->searchAll(
-                    Yii::$app->request->getQueryParams()
-                )
+                    $this->modelSearch->searchAll(
+                            Yii::$app->request->getQueryParams()
+                    )
             );
         } else {
             $this->setDataProvider(
-                $this->modelSearch->search(
-                    Yii::$app->request->getQueryParams()
-                )
+                    $this->modelSearch->search(
+                            Yii::$app->request->getQueryParams()
+                    )
             );
         }
         $this->view->params['currentDashboard'] = $this->getCurrentDashboard();
@@ -251,20 +246,19 @@ class ProfiloController extends CrudController
         }
 
         if (
-            $this->organizzazioniModule->importManager->isImporterEnabled()
-            && \Yii::$app->user->can('IMPORT_ORGANIZATIONS')
+                $this->organizzazioniModule->importManager->isImporterEnabled() && \Yii::$app->user->can('IMPORT_ORGANIZATIONS')
         ) {
             $this->organizzazioniModule->importManager->importOrganizationsFromExcel();
 
             $btnTitle = Module::t('amosorganizzazioni', '#import_organizations');
             $import = Html::button(
-                $btnTitle,
-                [
-                    'class' => 'btn btn-outline-secondary',
-                    'data-toggle' => 'modal',
-                    'data-target' => '#modalImport',
-                    'title' => $btnTitle
-                ]
+                            $btnTitle,
+                            [
+                                'class' => 'btn btn-outline-secondary',
+                                'data-toggle' => 'modal',
+                                'data-target' => '#modalImport',
+                                'title' => $btnTitle
+                            ]
             );
             $additionalButtons[] = $import;
 
@@ -279,23 +273,21 @@ class ProfiloController extends CrudController
     /**
      * 
      */
-    public function setImportButton()
-    {
+    public function setImportButton() {
         if (
-            $this->organizzazioniModule->importManager->isImporterEnabled()
-            && \Yii::$app->user->can('IMPORT_ORGANIZATIONS')
+                $this->organizzazioniModule->importManager->isImporterEnabled() && \Yii::$app->user->can('IMPORT_ORGANIZATIONS')
         ) {
             $this->organizzazioniModule->importManager->importOrganizationsFromExcel();
 
             $btnTitle = Module::t('amosorganizzazioni', '#import_organizations');
             $import = Html::button(
-                $btnTitle,
-                [
-                    'class' => 'btn btn-outline-secondary',
-                    'data-toggle' => 'modal',
-                    'data-target' => '#modalImport',
-                    'title' => $btnTitle
-                ]
+                            $btnTitle,
+                            [
+                                'class' => 'btn btn-outline-secondary',
+                                'data-toggle' => 'modal',
+                                'data-target' => '#modalImport',
+                                'title' => $btnTitle
+                            ]
             );
             $additionalButtons[] = $import;
 
@@ -311,14 +303,13 @@ class ProfiloController extends CrudController
      * @throws \PHPExcel_Writer_Exception
      * @throws \yii\base\Exception
      */
-    public function actionDownloadImportTemplate()
-    {
+    public function actionDownloadImportTemplate() {
         if (!$this->organizzazioniModule->importManager->isImporterEnabled()) {
             Yii::$app->getSession()->addFlash(
-                'danger',
-                Module::t('amosorganizzazioni', '#importer_disabled')
+                    'danger',
+                    Module::t('amosorganizzazioni', '#importer_disabled')
             );
-            
+
             $urlPrevious = Url::previous();
             $redirectUrl = (!is_null($urlPrevious) ? $urlPrevious : ['index']);
             return $this->redirect($redirectUrl);
@@ -337,19 +328,18 @@ class ProfiloController extends CrudController
      * @return string|\yii\web\Response
      * @throws \yii\web\NotFoundHttpException
      */
-    public function actionView($id)
-    {
+    public function actionView($id) {
         $this->view->params['textHelp']['filename'] = 'organizzazioni_dashboard_description';
         $this->model = $this->findModel($id);
+        \Yii::$app->params['hideNetworkScope'] = true;
 
         if (
-            !empty(\Yii::$app->params['dashboardEngine'])
-            && \Yii::$app->params['dashboardEngine'] == WidgetAbstract::ENGINE_ROWS
+                !empty(\Yii::$app->params['dashboardEngine']) && \Yii::$app->params['dashboardEngine'] == WidgetAbstract::ENGINE_ROWS
         ) {
             $this->setUpLayout('main_organizzazioni');
             Yii::$app->view->params['CommunityParams']['outsideCommunity'] = true;
         }
-        
+
         return $this->render('view', ['model' => $this->model]);
     }
 
@@ -360,8 +350,7 @@ class ProfiloController extends CrudController
      * @return string|\yii\web\Response
      * @throws \yii\base\InvalidConfigException
      */
-    public function actionCreate()
-    {
+    public function actionCreate() {
         $this->view->params['textHelp']['filename'] = 'organizzazioni_dashboard_description';
         $this->setUpLayout('form');
         $this->model = $this->organizzazioniModule->createModel('Profilo');
@@ -383,42 +372,44 @@ class ProfiloController extends CrudController
         $modelLoadValidate = $this->model->load($post) && $this->model->validate();
 
         if ($post && !$this->organizzazioniModule->oldStyleAddressEnabled) {
+
             // Copy Profilo model address values into respective operative and legal headquarter address fields.
             $mainOperativeHeadquarter->address = $this->model->mainOperativeHeadquarterAddress;
             $mainLegalHeadquarter->address = $this->model->mainLegalHeadquarterAddress;
         }
 
-        $mainOperativeHeadquarterLoadValidate = $mainOperativeHeadquarter->load($post)
-            && $mainOperativeHeadquarter->validate();
+        $mainOperativeHeadquarterLoadValidate = $mainOperativeHeadquarter->load($post) && $mainOperativeHeadquarter->validate();
 
         if ($this->model->la_sede_legale_e_la_stessa_del) {
+
             $mainLegalHeadquarter = OrganizzazioniUtility::copyOperativeToLegalHeadquarterValues(
-                $mainOperativeHeadquarter,
-                $mainLegalHeadquarter
+                            $mainOperativeHeadquarter,
+                            $mainLegalHeadquarter
             );
             $mainLegalHeadquarterLoadValidate = $mainLegalHeadquarter->validate();
         } else {
-            $mainLegalHeadquarterLoadValidate = $mainLegalHeadquarter->load($post)
-                && $mainLegalHeadquarter->validate();
+            $mainLegalHeadquarterLoadValidate = $mainLegalHeadquarter->load($post) && $mainLegalHeadquarter->validate();
         }
 
         if (
-            $modelLoadValidate
-            && $mainLegalHeadquarterLoadValidate
-            && $mainOperativeHeadquarterLoadValidate
+                $modelLoadValidate && $mainLegalHeadquarterLoadValidate && $mainOperativeHeadquarterLoadValidate
         ) {
+
             $this->beforeSaveOperations();
             $transaction = Yii::$app->db->beginTransaction();
 
             try {
+
                 $ok = true;
                 $validateOnSave = true;
 
                 // Change statuses if the workflow is enabled
                 if ($this->organizzazioniModule->enableWorkflow) {
+
                     if ($this->model->status == Profilo::PROFILO_WORKFLOW_STATUS_TOVALIDATE) {
                         $this->model->setInitialStatus();
                         $ok = $this->model->save();
+
                         if ($ok) {
                             $this->model->status = Profilo::PROFILO_WORKFLOW_STATUS_TOVALIDATE;
                             $validateOnSave = false;
@@ -426,6 +417,7 @@ class ProfiloController extends CrudController
                     } elseif ($this->model->status == Profilo::PROFILO_WORKFLOW_STATUS_VALIDATED) {
                         $this->model->setInitialStatus();
                         $ok = $this->model->save();
+
                         if ($ok) {
                             $this->model->status = Profilo::PROFILO_WORKFLOW_STATUS_VALIDATED;
                             $validateOnSave = false;
@@ -435,47 +427,54 @@ class ProfiloController extends CrudController
 
                 // Save after workflow statuses checks
                 if ($ok) {
+
                     $ok = $this->model->save($validateOnSave);
                     if ($this->organizzazioniModule->enableCommunityCreation && $this->organizzazioniModule->createCommunityAutomatically) {
-                        $communityType = $this->setOrganizationCommunityType();
+                        if (method_exists($this, 'setOrganizationCommunityType')) {
+                            $communityType = $this->setOrganizationCommunityType();
+                        } else {
+                            $communityType = \open20\amos\community\models\CommunityType::COMMUNITY_TYPE_OPEN;
+                        }
                         $this->model->createCommunityOrganizzazione($communityType);
                     }
                 }
 
                 if ($ok) {
+
                     // Save operative headquarter
                     $okMainSedeOperativa = $this->saveMainSede($mainOperativeHeadquarter,
-                        Module::t('amosorganizzazioni', 'Error while saving operative headquarter'));
+                            Module::t('amosorganizzazioni', 'Error while saving operative headquarter'));
 
                     // Save legal headquarter
                     $okMainSedeLegale = $this->saveMainSede($mainLegalHeadquarter,
-                        Module::t('amosorganizzazioni', 'Error while saving legal headquarter'));
+                            Module::t('amosorganizzazioni', 'Error while saving legal headquarter'));
 
                     // Rappresentante Legale / Referente Operativo presente?
                     $okLegalRepresentative = $this->addOrganizationToLegalOrOperative(
-                        $this->model->rappresentante_legale,
-                        $this->model->id
+                            $this->model->rappresentante_legale,
+                            $this->model->id
                     );
-                    
+
                     $okOperativeReferent = $this->addOrganizationToLegalOrOperative(
-                        $this->model->referente_operativo,
-                        $this->model->id
+                            $this->model->referente_operativo,
+                            $this->model->id
                     );
 
                     if (
-                        $okMainSedeOperativa
-                        && $okMainSedeLegale
-                        && $okLegalRepresentative
-                        && $okOperativeReferent
+                            $okMainSedeOperativa && $okMainSedeLegale && $okLegalRepresentative && $okOperativeReferent
                     ) {
+
                         $transaction->commit();
                         $this->afterSaveOperations();
                         Yii::$app->getSession()->addFlash('success', Module::t('amoscore', 'Item created'));
                         return $this->redirect(['update', 'id' => $this->model->id]);
                     } else {
+
+                        Yii::$app->getSession()->addFlash('danger', Module::t('amoscore', 'Item not created, check data'));
                         $transaction->rollBack();
                     }
                 } else {
+
                     $transaction->rollBack();
                     Yii::$app->getSession()->addFlash('danger', Module::t('amoscore', 'Item not created, check data'));
                 }
@@ -486,14 +485,14 @@ class ProfiloController extends CrudController
         }
 
         return $this->render('create', [
-            'model' => $this->model,
-            'mainLegalHeadquarter' => $mainLegalHeadquarter,
-            'mainOperativeHeadquarter' => $mainOperativeHeadquarter,
-            'fid' => null,
-            'dataField' => null,
-            'dataEntity' => null,
-            'moduleCwh' => $this->moduleCwh,
-            'scope' => $this->scope
+                    'model' => $this->model,
+                    'mainLegalHeadquarter' => $mainLegalHeadquarter,
+                    'mainOperativeHeadquarter' => $mainOperativeHeadquarter,
+                    'fid' => null,
+                    'dataField' => null,
+                    'dataEntity' => null,
+                    'moduleCwh' => $this->moduleCwh,
+                    'scope' => $this->scope
         ]);
     }
 
@@ -506,16 +505,13 @@ class ProfiloController extends CrudController
      * @return string
      * @throws \yii\base\InvalidConfigException
      */
-    public function actionCreateAjax($fid, $dataField)
-    {
+    public function actionCreateAjax($fid, $dataField) {
         $this->setUpLayout('form');
 
         $this->model = $this->organizzazioniModule->createModel('Profilo');
 
         if (
-            \Yii::$app->request->isAjax
-            && $this->model->load(Yii::$app->request->post())
-            && $this->model->validate()
+                \Yii::$app->request->isAjax && $this->model->load(Yii::$app->request->post()) && $this->model->validate()
         ) {
             if ($this->model->save()) {
                 return json_encode($this->model->toArray());
@@ -523,11 +519,11 @@ class ProfiloController extends CrudController
         }
 
         return $this->renderAjax('_formAjax', [
-            'model' => $this->model,
-            'fid' => $fid,
-            'dataField' => $dataField,
-            'moduleCwh' => $this->moduleCwh,
-            'scope' => $this->scope
+                    'model' => $this->model,
+                    'fid' => $fid,
+                    'dataField' => $dataField,
+                    'moduleCwh' => $this->moduleCwh,
+                    'scope' => $this->scope
         ]);
     }
 
@@ -539,8 +535,7 @@ class ProfiloController extends CrudController
      * @return string|\yii\web\Response
      * @throws \yii\web\NotFoundHttpException
      */
-    public function actionUpdate($id)
-    {
+    public function actionUpdate($id) {
         $this->setUpLayout('form');
 
         $this->model = $this->findModel($id);
@@ -583,46 +578,54 @@ class ProfiloController extends CrudController
         if ($this->model->la_sede_legale_e_la_stessa_del) {
             $skipColumns = ['profilo_sedi_type_id', 'profilo_id', 'id'];
             $mainLegalHeadquarter = OrganizzazioniUtility::copyOperativeToLegalHeadquarterValues($mainOperativeHeadquarter,
-                    $mainLegalHeadquarter, $skipColumns);
+                            $mainLegalHeadquarter, $skipColumns);
             $mainLegalHeadquarterLoadValidate = $mainLegalHeadquarter->validate();
         } else {
             $mainLegalHeadquarterLoadValidate = $mainLegalHeadquarter->load($post) && $mainLegalHeadquarter->validate();
         }
 
         if (
-            $modelLoadValidate && $mainLegalHeadquarterLoadValidate && $mainOperativeHeadquarterLoadValidate
+                $modelLoadValidate && $mainLegalHeadquarterLoadValidate && $mainOperativeHeadquarterLoadValidate
         ) {
             $this->beforeSaveOperations();
             $transaction = Yii::$app->db->beginTransaction();
             try {
                 $ok = $this->model->save();
                 if ($ok) {
+                    try {
+                        if ($this->organizzazioniModule->enableCommunityCreation && $this->organizzazioniModule->createCommunityAutomatically && empty($this->model->community_id)) {
+                            $communityType = $this->organizzazioniModule->communityType;
+                            $this->model->createCommunityOrganizzazione($communityType);
+                        }
+                    } catch (\Exception $ex) {
+                        \Yii::getLogger()->log($ex->getMessage(), \yii\log\Logger::LEVEL_ERROR);
+                    }
 
                     // Save operative headquarter
                     $okMainSedeOperativa = $this->saveMainSede($mainOperativeHeadquarter,
-                        Module::t('amosorganizzazioni', 'Error while saving operative headquarter'));
+                            Module::t('amosorganizzazioni', 'Error while saving operative headquarter'));
 
                     // Save legal headquarter
                     $okMainSedeLegale = $this->saveMainSede($mainLegalHeadquarter,
-                        Module::t('amosorganizzazioni', 'Error while saving legal headquarter'));
+                            Module::t('amosorganizzazioni', 'Error while saving legal headquarter'));
 
                     // Rappresentante Legale / Referente Operativo presente?
                     $okLegalRepresentative = $this->addOrganizationToLegalOrOperative($this->model->rappresentante_legale,
-                        $this->model->id);
+                            $this->model->id);
                     $okOperativeReferent = $this->addOrganizationToLegalOrOperative($this->model->referente_operativo,
-                        $this->model->id);
+                            $this->model->id);
 
                     // There is a community?
                     if (($this->model->community_id) && (!empty($this->organizzazioniModule->communityModule))) {
                         OrganizzazioniUtility::updateCommunity($this->model,
-                            $this->organizzazioniModule->communityModule);
+                                $this->organizzazioniModule->communityModule);
                     }
 
                     if (
-                        $okMainSedeOperativa &&
-                        $okMainSedeLegale &&
-                        $okLegalRepresentative &&
-                        $okOperativeReferent
+                            $okMainSedeOperativa &&
+                            $okMainSedeLegale &&
+                            $okLegalRepresentative &&
+                            $okOperativeReferent
                     ) {
                         $transaction->commit();
                         $this->afterSaveOperations();
@@ -642,15 +645,15 @@ class ProfiloController extends CrudController
         }
 
         return $this->render('update',
-                [
-                    'model' => $this->model,
-                    'mainLegalHeadquarter' => $mainLegalHeadquarter,
-                    'mainOperativeHeadquarter' => $mainOperativeHeadquarter,
-                    'fid' => null,
-                    'dataField' => null,
-                    'dataEntity' => null,
-                    'moduleCwh' => $this->moduleCwh,
-                    'scope' => $this->scope
+                        [
+                            'model' => $this->model,
+                            'mainLegalHeadquarter' => $mainLegalHeadquarter,
+                            'mainOperativeHeadquarter' => $mainOperativeHeadquarter,
+                            'fid' => null,
+                            'dataField' => null,
+                            'dataEntity' => null,
+                            'moduleCwh' => $this->moduleCwh,
+                            'scope' => $this->scope
         ]);
     }
 
@@ -659,8 +662,7 @@ class ProfiloController extends CrudController
      * @param string $errorMsg
      * @return bool
      */
-    protected function saveMainSede($mainSede, $errorMsg)
-    {
+    protected function saveMainSede($mainSede, $errorMsg) {
         if ($mainSede->isNewRecord) {
             $mainSede->setScenario(Record::SCENARIO_DEFAULT);
             $mainSede->profilo_id = $this->model->id;
@@ -684,8 +686,7 @@ class ProfiloController extends CrudController
      * @throws \yii\db\StaleObjectException
      * @throws \yii\web\NotFoundHttpException
      */
-    public function actionDelete($id)
-    {
+    public function actionDelete($id) {
         $this->model = $this->findModel($id);
         if ($this->model) {
             $headquarters = $this->model->profiloSedi;
@@ -696,7 +697,7 @@ class ProfiloController extends CrudController
                 if ($headquarter->hasErrors()) {
                     $headquartersDeleteOk = false;
                     Yii::$app->getSession()->addFlash('danger',
-                        Module::t('amoscore', 'Error while deleting organization headquarter.'));
+                            Module::t('amoscore', 'Error while deleting organization headquarter.'));
                     $transaction->rollBack();
                     break;
                 }
@@ -708,7 +709,7 @@ class ProfiloController extends CrudController
                     Yii::$app->getSession()->addFlash('success', Module::t('amoscore', 'Item deleted'));
                 } else {
                     Yii::$app->getSession()->addFlash('danger',
-                        Module::t('amoscore', 'You are not authorized to delete this element.'));
+                            Module::t('amoscore', 'You are not authorized to delete this element.'));
                     $transaction->rollBack();
                 }
             }
@@ -724,8 +725,7 @@ class ProfiloController extends CrudController
      * @return bool
      * @throws \yii\base\InvalidConfigException
      */
-    public function addOrganizationToLegalOrOperative($user_id = null, $organization_id = null)
-    {
+    public function addOrganizationToLegalOrOperative($user_id = null, $organization_id = null) {
         /** @var Profilo $profiloModel */
         $profiloModel = $this->organizzazioniModule->createModel('Profilo');
         $organization = $profiloModel::findOne($organization_id);
@@ -753,4 +753,5 @@ class ProfiloController extends CrudController
 
         return $ok;
     }
+
 }

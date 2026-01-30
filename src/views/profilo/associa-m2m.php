@@ -33,12 +33,22 @@ $emptyUserProfile = AmosAdmin::instance()->createModel('UserProfile');
 
 $userQuery = $model->getProfiloUsers();
 $associaM2mQuery = $appController->getAssociaM2mQuery($model);
+
+$organizzazioniModule = Yii::$app->getModule(Module::getModuleName());
+$profiloUserMmModel = $organizzazioniModule->createModel('ProfiloUserMm');
+$profiloUsers = $profiloUserMmModel::find()->select('user_id')->All();
+$idToExclude = [];
+foreach ($profiloUsers as $pu){
+	$idToExclude[] = $pu->user_id;
+}
 if (!empty(\Yii::$app->request->get('role_name'))) {
     $userQuery->leftJoin('auth_assignment', 'auth_assignment.user_id = user.id')
         ->andWhere(['auth_assignment.item_name' => \Yii::$app->request->get('role_name')]);
     $associaM2mQuery->leftJoin('auth_assignment', 'auth_assignment.user_id = user.id')
         ->andWhere(['auth_assignment.item_name' => \Yii::$app->request->get('role_name')]);
 }
+$associaM2mQuery->andWhere(['not in','user_id',$idToExclude]);
+
 ?>
 
 <?= M2MWidget::widget([

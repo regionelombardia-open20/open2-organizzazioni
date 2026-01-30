@@ -18,7 +18,6 @@ use open20\amos\admin\models\UserProfileRole;
 use open20\amos\admin\utility\UserProfileUtility;
 use open20\amos\community\AmosCommunity;
 use open20\amos\community\exceptions\CommunityException;
-use open20\amos\community\models\CommunityType;
 use open20\amos\community\models\CommunityUserMm;
 use open20\amos\core\exceptions\AmosException;
 use open20\amos\core\interfaces\OrganizationsModelInterface;
@@ -37,6 +36,7 @@ use yii\base\BaseObject;
 use yii\base\InvalidConfigException;
 use yii\db\ActiveQuery;
 use yii\db\ActiveRecord;
+use yii\db\Expression;
 use yii\db\Query;
 use yii\db\StaleObjectException;
 use yii\helpers\ArrayHelper;
@@ -437,15 +437,17 @@ class OrganizzazioniUtility extends BaseObject
                 ? $model->getProfiloUserMms()->andWhere([$profiloUserMmTable . '.role' => $showRoles])
                 : $model->getProfiloUserMms();
         }
-        $query->andWhere([$profiloUserMmTable . '.status' => ProfiloUserMm::STATUS_ACTIVE]);
 
+        if (!$isUpdate) {
+            $query->andWhere([$profiloUserMmTable . '.status' => ProfiloUserMm::STATUS_ACTIVE]);
+        }
         $query->innerJoin($userTable, $profiloUserMmTable . '.user_id = ' . $userTable . '.id AND ' . $userTable . '.deleted_at IS NULL');
         $query->innerJoin($userProfileTable, $userProfileTable . '.user_id = ' . $userTable . '.id AND ' . $userProfileTable . '.deleted_at IS NULL');
 
         $query->andWhere([$userProfileTable . '.attivo' => UserProfile::STATUS_ACTIVE]);
         $query->andWhere([$userTable . '.status' => User::STATUS_ACTIVE]);
         $query->andWhere(['<>', $userProfileTable . '.nome', UserProfileUtility::DELETED_ACCOUNT_NAME]);
-        
+
         if ($excludeReferees || $organizzazioniModule->excludeRefereesFromEployeesLists) {
             $refereesUserIds = [];
             if ($model->rappresentante_legale) {
@@ -458,6 +460,11 @@ class OrganizzazioniUtility extends BaseObject
                 $query->andWhere(['not in', $profiloUserMmTable . '.user_id', $refereesUserIds]);
             }
         }
+
+        // Card utente loggato sempre in primo piano
+        $currentUserId = Yii::$app->user->id;
+        $query->addSelect(['user_profile.*', new Expression("IF(user_profile.id = $currentUserId, 0, 1) AS priority")]);
+        $query->addOrderBy('priority asc');
 
         return $query;
     }
@@ -551,7 +558,7 @@ class OrganizzazioniUtility extends BaseObject
         $communities = $query->all();
         return (!empty($communities));
     }
-    
+
     /**
      * This method returns the register link for the old or new applications.
      * @return string
@@ -569,7 +576,7 @@ class OrganizzazioniUtility extends BaseObject
             return '/' . AmosAdmin::getModuleName() . '/security/register';
         }
     }
-    
+
     /**
      * This method returns the login link for the old or new applications.
      * @return string

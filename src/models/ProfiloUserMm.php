@@ -12,14 +12,15 @@
 namespace open20\amos\organizzazioni\models;
 
 use open20\amos\organizzazioni\Module;
+use open20\amos\organizzazioni\events\EventWorkflow;
 
 /**
  * Class ProfiloUserMm
  * This is the model class for table "profilo_user_mm".
  * @package open20\amos\organizzazioni\models
  */
-class ProfiloUserMm extends \open20\amos\organizzazioni\models\base\ProfiloUserMm
-{
+class ProfiloUserMm extends \open20\amos\organizzazioni\models\base\ProfiloUserMm {
+
     const STATUS_ACTIVE = 'ACTIVE';
     const STATUS_REJECTED = 'REJECTED';
     const STATUS_WAITING_REQUEST_CONFIRM = 'WAITING_REQUEST_CONFIRM';
@@ -27,12 +28,19 @@ class ProfiloUserMm extends \open20\amos\organizzazioni\models\base\ProfiloUserM
     const STATUS_WAITING_OK_USER = 'INVITED';
     const STATUS_INVITE_IN_PROGRESS = 'INVITING';
 
+    public function init() {
+        parent::init();
+        $this->on(static::EVENT_AFTER_UPDATE,
+                [new EventWorkflow(), 'afterEnterStatusActive'],
+                $this
+        );
+    }
+
     /**
      * Return all statuses of the organization users.
      * @return array
      */
-    public static function getUserStates()
-    {
+    public static function getUserStates() {
         return [
             self::STATUS_ACTIVE,
             self::STATUS_REJECTED,
@@ -46,16 +54,14 @@ class ProfiloUserMm extends \open20\amos\organizzazioni\models\base\ProfiloUserM
     /**
      * @inheritdoc
      */
-    public function getModelModuleName()
-    {
+    public function getModelModuleName() {
         return Module::getModuleName();
     }
 
     /**
      * @inheritdoc
      */
-    public function getModelControllerName()
-    {
+    public function getModelControllerName() {
         return 'profilo';
     }
 }

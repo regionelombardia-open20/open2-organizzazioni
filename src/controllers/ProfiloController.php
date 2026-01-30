@@ -38,14 +38,14 @@ use yii\helpers\ArrayHelper;
 use yii\helpers\Url;
 use yii\log\Logger;
 use yii\web\ForbiddenHttpException;
+use open20\amos\community\models\CommunityType;
 
 /**
  * Class ProfiloController
  * This is the class for controller "ProfiloController".
  * @package open20\amos\organizzazioni\controllers
  */
-class ProfiloController extends base\ProfiloController
-{
+class ProfiloController extends base\ProfiloController {
 
     /**
      * M2MWidgetControllerTrait
@@ -56,14 +56,12 @@ class ProfiloController extends base\ProfiloController
     const EVENT_AFTER_CREATE_COMMUNITY = 'afterCreateCommunity';
 
     protected $defaultAssociaM2mStatus = '';
-
     protected $forceSendWelcomeInJoinOrganization = false;
 
     /**
      * @inheritdoc
      */
-    public function init()
-    {
+    public function init() {
         parent::init();
 
         /** @var ProfiloUserMm $profiloUserMmModel */
@@ -94,108 +92,107 @@ class ProfiloController extends base\ProfiloController
     /**
      * @inheritdoc
      */
-    public function behaviors()
-    {
+    public function behaviors() {
         return ArrayHelper::merge(parent::behaviors(), [
-            'access' => [
-                'class' => AccessControl::className(),
-                'rules' => [
-                    [
-                        'allow' => true,
-                        'actions' => [
-                            'user-network',
-                            'organization-employees',
-                            'my-organizations'
-                        ],
-                        'roles' => ['PROFILO_READ']
+                    'access' => [
+                        'class' => AccessControl::className(),
+                        'rules' => [
+                            [
+                                'allow' => true,
+                                'actions' => [
+                                    'user-network',
+                                    'organization-employees',
+                                    'my-organizations'
+                                ],
+                                'roles' => ['PROFILO_READ']
+                            ],
+                            [
+                                'allow' => true,
+                                'actions' => [
+                                    'elimina-m2m'
+                                ],
+                                'roles' => ['REMOVE_PROFILO_FROM_USER_PERMISSION']
+                            ],
+                            [
+                                'allow' => true,
+                                'actions' => [
+                                    'annulla-m2m',
+                                    'associate-organization-m2m',
+                                    'join-organization'
+                                ],
+                                'roles' => ['ASSOCIATE_PROFILO_TO_USER_PERMISSION']
+                            ],
+                            [
+                                'allow' => true,
+                                'actions' => [
+                                    'associate-organizations-to-project-m2m',
+                                    'associate-organizations-to-project-task-m2m',
+                                ],
+                                'roles' => ['@']
+                            ],
+                            [
+                                'allow' => true,
+                                'actions' => [
+                                    'change-user-role-area',
+                                    'create-community',
+                                    'organization-employees',
+                                ],
+                                'roles' => ['AMMINISTRATORE_ORGANIZZAZIONI', 'BASIC_USER']
+                            ],
+                            [
+                                'allow' => true,
+                                'actions' => [
+                                    'accept-user',
+                                    'reject-user',
+                                ],
+                                'roles' => ['AMMINISTRATORE_ORGANIZZAZIONI', 'CONFIRM_ORGANIZZAZIONI_OR_SEDI_USER_REQUEST']
+                            ],
+                            [
+                                'allow' => true,
+                                'actions' => [
+                                    'associa-m2m',
+                                ],
+                                'roles' => ['ADD_EMPLOYEE_TO_ORGANIZATION_PERMISSION']
+                            ],
+                            [
+                                'allow' => true,
+                                'actions' => [
+                                    'profilo-to-publish',
+                                    'create-service',
+                                    'update-service',
+                                ],
+                                'roles' => ['AMMINISTRATORE_ORGANIZZAZIONI']
+                            ],
+                            [
+                                'allow' => true,
+                                'actions' => [
+                                    'validate-profilo',
+                                    'reject-profilo',
+                                ],
+                                'roles' => ['PROFILO_VALIDATOR']
+                            ],
+                            [
+                                'allow' => true,
+                                'actions' => [
+                                    'download-import-template',
+                                ],
+                                'roles' => ['IMPORT_ORGANIZATIONS']
+                            ]
+                        ]
                     ],
-                    [
-                        'allow' => true,
+                    'verbs' => [
+                        'class' => VerbFilter::className(),
                         'actions' => [
-                            'elimina-m2m'
-                        ],
-                        'roles' => ['REMOVE_PROFILO_FROM_USER_PERMISSION']
-                    ],
-                    [
-                        'allow' => true,
-                        'actions' => [
-                            'annulla-m2m',
-                            'associate-organization-m2m',
-                            'join-organization'
-                        ],
-                        'roles' => ['ASSOCIATE_PROFILO_TO_USER_PERMISSION']
-                    ],
-                    [
-                        'allow' => true,
-                        'actions' => [
-                            'associate-organizations-to-project-m2m',
-                            'associate-organizations-to-project-task-m2m',
-                        ],
-                        'roles' => ['@']
-                    ],
-                    [
-                        'allow' => true,
-                        'actions' => [
-                            'change-user-role-area',
-                            'create-community',
-                            'organization-employees',
-                        ],
-                        'roles' => ['AMMINISTRATORE_ORGANIZZAZIONI', 'BASIC_USER']
-                    ],
-                    [
-                        'allow' => true,
-                        'actions' => [
-                            'accept-user',
-                            'reject-user',
-                        ],
-                        'roles' => ['AMMINISTRATORE_ORGANIZZAZIONI', 'CONFIRM_ORGANIZZAZIONI_OR_SEDI_USER_REQUEST']
-                    ],
-                    [
-                        'allow' => true,
-                        'actions' => [
-                            'associa-m2m',
-                        ],
-                        'roles' => ['ADD_EMPLOYEE_TO_ORGANIZATION_PERMISSION']
-                    ],
-                    [
-                        'allow' => true,
-                        'actions' => [
-                            'profilo-to-publish',
-                        ],
-                        'roles' => ['AMMINISTRATORE_ORGANIZZAZIONI']
-                    ],
-                    [
-                        'allow' => true,
-                        'actions' => [
-                            'validate-profilo',
-                            'reject-profilo',
-                        ],
-                        'roles' => ['PROFILO_VALIDATOR']
-                    ],
-                    [
-                        'allow' => true,
-                        'actions' => [
-                            'download-import-template',
-                        ],
-                        'roles' => ['IMPORT_ORGANIZATIONS']
+                            'delete' => ['post', 'get']
+                        ]
                     ]
-                ]
-            ],
-            'verbs' => [
-                'class' => VerbFilter::className(),
-                'actions' => [
-                    'delete' => ['post', 'get']
-                ]
-            ]
         ]);
     }
 
     /**
      * disabled csrf token for send-message
      */
-
-    public function beforeAction($action)
-    {
+    public function beforeAction($action) {
         if ($action->id == 'user-network') {
             $this->enableCsrfValidation = false;
             // Yii::$app->controller->enableCsrfValidation = FALSE;
@@ -207,15 +204,15 @@ class ProfiloController extends base\ProfiloController
 
             $labelSigninOrSignup = Module::t('amosorganizzazioni', '#beforeActionCtaLoginRegister');
             $titleSigninOrSignup = Module::t(
-                'amosorganizzazioni',
-                '#beforeActionCtaLoginRegisterTitle',
-                ['platformName' => \Yii::$app->name]
+                            'amosorganizzazioni',
+                            '#beforeActionCtaLoginRegisterTitle',
+                            ['platformName' => \Yii::$app->name]
             );
             $labelSignin = Module::t('amosorganizzazioni', '#beforeActionCtaLogin');
             $titleSignin = Module::t(
-                'amosorganizzazioni',
-                '#beforeActionCtaLoginTitle',
-                ['platformName' => \Yii::$app->name]
+                            'amosorganizzazioni',
+                            '#beforeActionCtaLoginTitle',
+                            ['platformName' => \Yii::$app->name]
             );
 
             $labelLink = $labelSigninOrSignup;
@@ -227,20 +224,19 @@ class ProfiloController extends base\ProfiloController
             }
 
             $ctaLoginRegister = Html::a(
-                $labelLink,
-                isset(\Yii::$app->params['linkConfigurations']['loginLinkCommon']) ? \Yii::$app->params['linkConfigurations']['loginLinkCommon']
-                    : \Yii::$app->params['platform']['backendUrl'] . '/' . AmosAdmin::getModuleName() . '/security/login',
-                [
-                    'title' => $titleLink
-                ]
+                            $labelLink,
+                            isset(\Yii::$app->params['linkConfigurations']['loginLinkCommon']) ? \Yii::$app->params['linkConfigurations']['loginLinkCommon'] : \Yii::$app->params['platform']['backendUrl'] . '/' . AmosAdmin::getModuleName() . '/security/login',
+                            [
+                                'title' => $titleLink
+                            ]
             );
             $subTitleSection = Html::tag(
-                'p',
-                Module::t(
-                    'amosorganizzazioni',
-                    '#beforeActionSubtitleSectionGuest',
-                    ['platformName' => \Yii::$app->name, 'ctaLoginRegister' => $ctaLoginRegister]
-                )
+                            'p',
+                            Module::t(
+                                    'amosorganizzazioni',
+                                    '#beforeActionSubtitleSectionGuest',
+                                    ['platformName' => \Yii::$app->name, 'ctaLoginRegister' => $ctaLoginRegister]
+                            )
             );
         } else {
             $titleSection = Module::t('amosorganizzazioni', 'Organizzazioni');
@@ -281,15 +277,13 @@ class ProfiloController extends base\ProfiloController
         // other custom code here
 
         return true;
-
     }
 
     /**
      * @param Profilo $model
      * @return string
      */
-    public function getRappresentanteLegaleAjaxUrl($model)
-    {
+    public function getRappresentanteLegaleAjaxUrl($model) {
         return Url::to(['/' . AmosAdmin::getModuleName() . '/user-profile-ajax/ajax-user-list']);
     }
 
@@ -297,8 +291,7 @@ class ProfiloController extends base\ProfiloController
      * @param Profilo $model
      * @return string
      */
-    public function getReferenteOperativoAjaxUrl($model)
-    {
+    public function getReferenteOperativoAjaxUrl($model) {
         return Url::to(['/' . AmosAdmin::getModuleName() . '/user-profile-ajax/ajax-user-list']);
     }
 
@@ -307,15 +300,14 @@ class ProfiloController extends base\ProfiloController
      * @return ActiveQuery
      * @throws \yii\base\InvalidConfigException
      */
-    public function getAssociaM2mQuery($model)
-    {
+    public function getAssociaM2mQuery($model) {
         /** @var Module $organizzazioniModule */
         $organizzazioniModule = Module::instance();
         $inviteUserOfOrganizationParent = $organizzazioniModule->inviteUserOfOrganizationParent;
         $isSubOrganization = !empty($model->parent_id);
 
         /** @var ActiveQuery $query */
-        $query = $model->getAssociationTargetQuery($model->id);
+        $query = $model->getAssociationTargetQuery($model->id); 
         $post = Yii::$app->request->post();
         if (isset($post['genericSearch']) && (strlen($post['genericSearch']) > 0)) {
             $userProfileTable = UserProfile::tableName();
@@ -344,8 +336,8 @@ class ProfiloController extends base\ProfiloController
             $profiloUserMmModel = $this->organizzazioniModule->createModel('ProfiloUserMm');
             $profiloUserMmTable = $profiloUserMmModel::tableName();
             $query->innerJoin($profiloUserMmTable, $profiloUserMmTable . '.user_id = ' . User::tableName() . '.id')
-                ->andWhere([$profiloUserMmTable . '.profilo_id' => $model->parent_id])
-                ->andWhere([$profiloUserMmTable . '.deleted_at' => null]);
+                    ->andWhere([$profiloUserMmTable . '.profilo_id' => $model->parent_id])
+                    ->andWhere([$profiloUserMmTable . '.deleted_at' => null]);
         }
 
         return $query;
@@ -354,8 +346,7 @@ class ProfiloController extends base\ProfiloController
     /**
      * @param Event $event
      */
-    public function beforeAssociateM2m($event)
-    {
+    public function beforeAssociateM2m($event) {
         if (strstr(Yii::$app->controller->action->id, 'associa-m2m')) {
             $this->setTargetUrl('associa-m2m');
             $this->setMmTableAttributesDefault([
@@ -368,13 +359,12 @@ class ProfiloController extends base\ProfiloController
      * @param Event $event
      * @throws \yii\base\InvalidConfigException
      */
-    public function afterAssociateM2m($event)
-    {
+    public function afterAssociateM2m($event) {
         $urlPrevious = Url::previous();
         if (
-            !strstr($urlPrevious, 'associate-organization-m2m') &&
-            !strstr($urlPrevious, 'associate-organizations-to-project-m2m') &&
-            !strstr($urlPrevious, 'associate-organizations-to-project-task-m2m')
+                !strstr($urlPrevious, 'associate-organization-m2m') &&
+                !strstr($urlPrevious, 'associate-organizations-to-project-m2m') &&
+                !strstr($urlPrevious, 'associate-organizations-to-project-task-m2m')
         ) {
             $profiloId = Yii::$app->request->get('id');
             $userStatus = Yii::$app->request->get('userStatus');
@@ -398,10 +388,10 @@ class ProfiloController extends base\ProfiloController
             $loggedUserProfile = $loggedUser->getProfile();
 
             $profiloUserMms = $profiloUserMmModel::find()->andWhere([
-                'status' => $this->defaultAssociaM2mStatus,
-                'profilo_id' => $profiloId,
-                'email_sent' => 0,
-            ])->all();
+                        'status' => $this->defaultAssociaM2mStatus,
+                        'profilo_id' => $profiloId,
+                        'email_sent' => 0,
+                    ])->all();
             $userStatus = (!is_null($userStatus) ? $userStatus : $profiloUserMmModel::STATUS_WAITING_OK_USER);
             if (!empty($emailTypeCustom)) {
                 $emailType = $emailTypeCustom;
@@ -417,18 +407,17 @@ class ProfiloController extends base\ProfiloController
                 $profiloUserMm->save(false);
                 $userToInvite = $profiloUserMm->user;
                 $emailUtil = new EmailUtility(
-                    $emailType,
-                    $profiloUserMm->role,
-                    $profilo,
-                    $userToInvite->userProfile->nomeCognome,
-                    $loggedUserProfile->nomeCognome,
-                    null,
-                    $userToInvite->id
+                        $emailType,
+                        $profiloUserMm->role,
+                        $profilo,
+                        $userToInvite->userProfile->nomeCognome,
+                        $loggedUserProfile->nomeCognome,
+                        null,
+                        $userToInvite->id
                 );
                 $subject = $emailUtil->getSubject();
                 $text = $emailUtil->getText();
                 $emailUtil->sendMail(null, $userToInvite->email, $subject, $text, [], []);
-
 
                 //add user to community
                 if ($this->organizzazioniModule->enableCommunityCreation && $this->organizzazioniModule->createCommunityAutomatically) {
@@ -451,8 +440,7 @@ class ProfiloController extends base\ProfiloController
      * @throws \yii\base\InvalidConfigException
      * @throws \yii\db\StaleObjectException
      */
-    public function beforeDeleteM2m($event)
-    {
+    public function beforeDeleteM2m($event) {
         $profiloId = Yii::$app->request->get('id');
         $userId = Yii::$app->request->get('targetId');
 
@@ -478,8 +466,7 @@ class ProfiloController extends base\ProfiloController
     /**
      * @param Event $event
      */
-    public function afterDeleteM2m($event)
-    {
+    public function afterDeleteM2m($event) {
 
         $this->setRedirectArray([Url::previous()]);
     }
@@ -487,8 +474,7 @@ class ProfiloController extends base\ProfiloController
     /**
      * @param Event $event
      */
-    public function beforeCancelAssociateM2m($event)
-    {
+    public function beforeCancelAssociateM2m($event) {
         $urlPrevious = Url::previous();
         $id = Yii::$app->request->get('id');
         if (strstr($urlPrevious, 'associate-organization-m2m')) {
@@ -513,14 +499,13 @@ class ProfiloController extends base\ProfiloController
      * @return ActiveQuery
      * @throws \yii\base\InvalidConfigException
      */
-    public function getOrganizationEmployeesQuery($model, $isUpdate, $showRoles = [], $excludeReferees = false)
-    {
+    public function getOrganizationEmployeesQuery($model, $isUpdate, $showRoles = [], $excludeReferees = false) {
         return OrganizzazioniUtility::getOrganizationEmployeesQuery(
-            $model,
-            $isUpdate,
-            $showRoles,
-            $this->organizzazioniModule,
-            $excludeReferees
+                        $model,
+                        $isUpdate,
+                        $showRoles,
+                        $this->organizzazioniModule,
+                        $excludeReferees
         );
     }
 
@@ -528,8 +513,7 @@ class ProfiloController extends base\ProfiloController
      * @return mixed
      * @throws \Exception
      */
-    public function actionAssociateOrganizationsToProjectM2m()
-    {
+    public function actionAssociateOrganizationsToProjectM2m() {
         if (!empty(\Yii::$app->getModule('project_management'))) {
             $projectId = Yii::$app->request->get('id');
             Url::remember();
@@ -555,8 +539,7 @@ class ProfiloController extends base\ProfiloController
      * @return mixed
      * @throws \Exception
      */
-    public function actionAssociateOrganizationsToProjectTaskM2m()
-    {
+    public function actionAssociateOrganizationsToProjectTaskM2m() {
         if (!empty(\Yii::$app->getModule('project_management'))) {
             $projectTaskId = Yii::$app->request->get('id');
             Url::remember();
@@ -583,8 +566,7 @@ class ProfiloController extends base\ProfiloController
      * @return ActiveQuery
      * @throws \yii\base\InvalidConfigException
      */
-    public function getAssociateOrganizationM2mQuery($userId)
-    {
+    public function getAssociateOrganizationM2mQuery($userId) {
         /** @var Profilo $organization */
         $organization = $this->organizzazioniModule->createModel('Profilo');
         /** @var ProfiloUserMm $modelProfiloUserMm */
@@ -605,8 +587,13 @@ class ProfiloController extends base\ProfiloController
         $query->andWhere(['not in', $profiloTable . '.id', $alreadyAssociatedOrganizationIds]);
 
         $post = Yii::$app->request->post();
-        if (isset($post['genericSearch'])) {
+        if (empty($post['enableSearch']) && !empty($post['genericSearch']) ) {
             $query->andFilterWhere(['like', $profiloTable . '.name', $post['genericSearch']]);
+        }
+        
+        if(!empty($post['enableSearch']) && !empty($post['ProfiloSearch'])){
+            $query->andFilterWhere([$profiloTable . '.partita_iva'=>$post['ProfiloSearch']['partita_iva']]);
+            $query->andFilterWhere([$profiloTable . '.istat_code'=>$post['ProfiloSearch']['istat_code']]);
         }
 
         return $query;
@@ -618,8 +605,7 @@ class ProfiloController extends base\ProfiloController
      * @param int $userId
      * @return array
      */
-    public function getAssociateOrganizationM2mTargetColumns($userId)
-    {
+    public function getAssociateOrganizationM2mTargetColumns($userId) {
         return [
             'logo' => [
                 'headerOptions' => [
@@ -665,8 +651,7 @@ class ProfiloController extends base\ProfiloController
     /**
      * @return mixed
      */
-    public function actionAssociateOrganizationM2m()
-    {
+    public function actionAssociateOrganizationM2m() {
         /**
          * Questo è uno user profile id. Verificare nel widget UserNetworkWidgetOrganizzazioni
          * dove viene configurato l'M2MWidget il model che gli viene passato (è uno UserProfile).
@@ -695,8 +680,8 @@ class ProfiloController extends base\ProfiloController
             }
         } else {
             Yii::$app->getSession()->addFlash(
-                'danger',
-                Module::t('amosorganizzazioni', '#error_associate_organization_m2m_userprofile_not_found')
+                    'danger',
+                    Module::t('amosorganizzazioni', '#error_associate_organization_m2m_userprofile_not_found')
             );
         }
 
@@ -711,8 +696,7 @@ class ProfiloController extends base\ProfiloController
      * @throws \ReflectionException
      * @throws \yii\base\InvalidConfigException
      */
-    public function actionJoinOrganization($organizationId, $accept = false, $redirectAction = null)
-    {
+    public function actionJoinOrganization($organizationId, $accept = false, $redirectAction = null) {
         $defaultAction = 'index';
         $ok = false;
 
@@ -722,11 +706,11 @@ class ProfiloController extends base\ProfiloController
         }
         if (!$organizationId) {
             Yii::$app->getSession()->addFlash(
-                'danger',
-                Module::tHtml(
-                    'amosorganizzazioni',
-                    "It is not possible to subscribe the user. Missing parameter organization."
-                )
+                    'danger',
+                    Module::tHtml(
+                            'amosorganizzazioni',
+                            "It is not possible to subscribe the user. Missing parameter organization."
+                    )
             );
             return $this->redirect($defaultAction);
         }
@@ -753,22 +737,22 @@ class ProfiloController extends base\ProfiloController
             $organizationName = "'" . $organization->name . "'";
             if ($this->organizzazioniModule->enableWorkflow && ($organization->status != $organization->getValidatedStatus())) {
                 Yii::$app->getSession()->addFlash(
-                    'danger',
-                    Module::tHtml(
-                        'amosorganizzazioni',
-                        '#join_organization_not_validated_organization',
-                        [
-                            'organizationName' => $organizationName
-                        ]
-                    )
+                        'danger',
+                        Module::tHtml(
+                                'amosorganizzazioni',
+                                '#join_organization_not_validated_organization',
+                                [
+                                    'organizationName' => $organizationName
+                                ]
+                        )
                 );
                 $action = (isset($redirectAction) ? $redirectAction : $defaultAction);
                 return $this->redirect($action);
             }
         } else {
             Yii::$app->getSession()->addFlash(
-                'danger',
-                Module::tHtml('amosorganizzazioni', '#join_organization_not_found_organization')
+                    'danger',
+                    Module::tHtml('amosorganizzazioni', '#join_organization_not_found_organization')
             );
             $action = (isset($redirectAction) ? $redirectAction : $defaultAction);
             return $this->redirect($action);
@@ -785,15 +769,15 @@ class ProfiloController extends base\ProfiloController
                 // The user is a legal representative or a operative referee for the organization, then cannot be a member now.
                 // In future modify this code if you want to enable the roles in MM table like communities (and remove this comment).
                 Yii::$app->getSession()->addFlash(
-                    'danger',
-                    Module::tHtml(
-                        'amosorganizzazioni',
-                        '#join_organization_already_referee',
-                        [
-                            'nomeCognome' => $nomeCognome,
-                            'organizationName' => $organizationName
-                        ]
-                    )
+                        'danger',
+                        Module::tHtml(
+                                'amosorganizzazioni',
+                                '#join_organization_already_referee',
+                                [
+                                    'nomeCognome' => $nomeCognome,
+                                    'organizationName' => $organizationName
+                                ]
+                        )
                 );
                 $action = (isset($redirectAction) ? $redirectAction : $defaultAction);
                 return $this->redirect($action);
@@ -807,18 +791,18 @@ class ProfiloController extends base\ProfiloController
                     // If the confirm of an user that request to join an organization is disabled set directly the active status and do anything else.
                     $userOrganization->status = ProfiloUserMm::STATUS_ACTIVE;
                     $message = Module::tHtml(
-                            'amosorganizzazioni',
-                            "You are now linked to the organization"
-                        ) . ' ' . $organizationName;
+                                    'amosorganizzazioni',
+                                    "You are now linked to the organization"
+                            ) . ' ' . $organizationName;
                     if ($this->forceSendWelcomeInJoinOrganization) {
                         $emailUtil = new EmailUtility(
-                            EmailUtility::WELCOME,
-                            $userOrganization->role,
-                            $organization,
-                            $userProfile->nomeCognome,
-                            '',
-                            null,
-                            $userProfile->user_id
+                                EmailUtility::WELCOME,
+                                $userOrganization->role,
+                                $organization,
+                                $userProfile->nomeCognome,
+                                '',
+                                null,
+                                $userProfile->user_id
                         );
                         $subject = $emailUtil->getSubject();
                         $text = $emailUtil->getText();
@@ -831,20 +815,20 @@ class ProfiloController extends base\ProfiloController
                     // If the confirm of an user that request to join an organization is enabled set the request confirm status and send an email to the legal representative.
                     $userOrganization->status = ProfiloUserMm::STATUS_WAITING_REQUEST_CONFIRM;
                     $message = Module::tHtml(
-                        'amosorganizzazioni',
-                        '#join_organization_request_forwarded_to_referees',
-                        [
-                            'organizationName' => $organizationName
-                        ]
+                                    'amosorganizzazioni',
+                                    '#join_organization_request_forwarded_to_referees',
+                                    [
+                                        'organizationName' => $organizationName
+                                    ]
                     );
                     $emailUtil = new EmailUtility(
-                        EmailUtility::REGISTRATION_REQUEST,
-                        $userOrganization->role,
-                        $organization,
-                        $userProfile->nomeCognome,
-                        '',
-                        null,
-                        $userProfile->user_id
+                            EmailUtility::REGISTRATION_REQUEST,
+                            $userOrganization->role,
+                            $organization,
+                            $userProfile->nomeCognome,
+                            '',
+                            null,
+                            $userProfile->user_id
                     );
                     $organizationRefereesEmails = $emailUtil->getOrganizationRefereesMailList($organizationId);
                     $subject = $emailUtil->getSubject();
@@ -859,24 +843,24 @@ class ProfiloController extends base\ProfiloController
                     $organization->setCwhAuthAssignments($userOrganization);
                     Yii::$app->getSession()->addFlash('success', $message);
                     if (strpos($redirectAction, 'associate-organization-m2m') && !Yii::$app->user->can(
-                            'ASSOCIATE_ORGANIZZAZIONI_TO_USER',
-                            ['model' => $userProfile]
-                        )) {
+                                    'ASSOCIATE_ORGANIZZAZIONI_TO_USER',
+                                    ['model' => $userProfile]
+                            )) {
                         $redirectAction = '/' . AmosAdmin::getModuleName() . '/user-profile/update?id=' . $userProfile->id . '#tab-network';
                     }
                     $action = (isset($redirectAction) ? $redirectAction : $defaultAction);
                     return $this->redirect($action);
                 } else {
                     Yii::$app->getSession()->addFlash(
-                        'danger',
-                        Module::tHtml(
-                            'amosorganizzazioni',
-                            '#join_organization_error',
-                            [
-                                'nomeCognome' => $nomeCognome,
-                                'organizationName' => $organizationName
-                            ]
-                        )
+                            'danger',
+                            Module::tHtml(
+                                    'amosorganizzazioni',
+                                    '#join_organization_error',
+                                    [
+                                        'nomeCognome' => $nomeCognome,
+                                        'organizationName' => $organizationName
+                                    ]
+                            )
                     );
                     return $this->redirect($defaultAction);
                 }
@@ -887,22 +871,22 @@ class ProfiloController extends base\ProfiloController
                 $invitedByUser = User::findOne(['id' => $userOrganization->created_by]);
                 if ($accept) {
                     $message = Module::tHtml(
-                        'amosorganizzazioni',
-                        "#join_organization_user_accept",
-                        ['organizationName' => $profilo->name]
+                                    'amosorganizzazioni',
+                                    "#join_organization_user_accept",
+                                    ['organizationName' => $profilo->name]
                     );
                     $userOrganization->status = ProfiloUserMm::STATUS_ACTIVE;
                     $ok = $userOrganization->save(false);
 
                     // Email to organization referees
                     $emailUtilToManager = new EmailUtility(
-                        EmailUtility::ACCEPT_INVITATION,
-                        $userOrganization->role,
-                        $organization,
-                        $userProfile->nomeCognome,
-                        '',
-                        null,
-                        $userProfile->user_id
+                            EmailUtility::ACCEPT_INVITATION,
+                            $userOrganization->role,
+                            $organization,
+                            $userProfile->nomeCognome,
+                            '',
+                            null,
+                            $userProfile->user_id
                     );
                     $subjectToManager = $emailUtilToManager->getSubject();
                     $textToManager = $emailUtilToManager->getText();
@@ -910,31 +894,31 @@ class ProfiloController extends base\ProfiloController
 
                     // Email to new organization member
                     $emailUtilToUser = new EmailUtility(
-                        EmailUtility::WELCOME,
-                        $userOrganization->role,
-                        $organization,
-                        $userProfile->nomeCognome,
-                        '',
-                        null,
-                        $userProfile->user_id
+                            EmailUtility::WELCOME,
+                            $userOrganization->role,
+                            $organization,
+                            $userProfile->nomeCognome,
+                            '',
+                            null,
+                            $userProfile->user_id
                     );
                     $subjectToUser = $emailUtilToUser->getSubject();
                     $textToUser = $emailUtilToUser->getText();
                     $emailUtilToUser->sendMail(null, $user->email, $subjectToUser, $textToUser, [], []);
                 } else {
                     $message = Module::tHtml(
-                        'amosorganizzazioni',
-                        "#join_organization_user_reject",
-                        ['organizationName' => $profilo->name]
+                                    'amosorganizzazioni',
+                                    "#join_organization_user_reject",
+                                    ['organizationName' => $profilo->name]
                     );
                     $emailUtil = new EmailUtility(
-                        EmailUtility::REJECT_INVITATION,
-                        $userOrganization->role,
-                        $organization,
-                        $userProfile->nomeCognome,
-                        '',
-                        null,
-                        $userProfile->user_id
+                            EmailUtility::REJECT_INVITATION,
+                            $userOrganization->role,
+                            $organization,
+                            $userProfile->nomeCognome,
+                            '',
+                            null,
+                            $userProfile->user_id
                     );
                     $subject = $emailUtil->getSubject();
                     $text = $emailUtil->getText();
@@ -946,39 +930,39 @@ class ProfiloController extends base\ProfiloController
                 }
             } elseif ($userOrganization->status == ProfiloUserMm::STATUS_ACTIVE) {
                 $this->addFlash(
-                    'info',
-                    Module::tHtml(
-                        'amosorganizzazioni',
-                        '#join_organization_user_already_joined',
-                        [
-                            'nomeCognome' => $nomeCognome,
-                            'organizationName' => $organizationName
-                        ]
-                    )
+                        'info',
+                        Module::tHtml(
+                                'amosorganizzazioni',
+                                '#join_organization_user_already_joined',
+                                [
+                                    'nomeCognome' => $nomeCognome,
+                                    'organizationName' => $organizationName
+                                ]
+                        )
                 );
             } elseif ($userOrganization->status == ProfiloUserMm::STATUS_REJECTED) {
                 $this->addFlash(
-                    'info',
-                    Module::tHtml(
-                        'amosorganizzazioni',
-                        '#join_organization_user_rejected',
-                        [
-                            'nomeCognome' => $nomeCognome,
-                            'organizationName' => $organizationName
-                        ]
-                    )
+                        'info',
+                        Module::tHtml(
+                                'amosorganizzazioni',
+                                '#join_organization_user_rejected',
+                                [
+                                    'nomeCognome' => $nomeCognome,
+                                    'organizationName' => $organizationName
+                                ]
+                        )
                 );
             } else {
                 $this->addFlash(
-                    'info',
-                    Module::tHtml(
-                        'amosorganizzazioni',
-                        '#join_organization_user_already_joined',
-                        [
-                            'nomeCognome' => $nomeCognome,
-                            'organizationName' => $organizationName
-                        ]
-                    )
+                        'info',
+                        Module::tHtml(
+                                'amosorganizzazioni',
+                                '#join_organization_user_already_joined',
+                                [
+                                    'nomeCognome' => $nomeCognome,
+                                    'organizationName' => $organizationName
+                                ]
+                        )
                 );
             }
 
@@ -991,11 +975,11 @@ class ProfiloController extends base\ProfiloController
                 }
             } else {
                 $this->addFlash(
-                    'danger',
-                    Module::tHtml('amosorganizzazioni', "Error occured while subscribing the user") . $nomeCognome . Module::tHtml(
-                        'amosorganizzazioni',
-                        "to community"
-                    ) . $organizationName
+                        'danger',
+                        Module::tHtml('amosorganizzazioni', "Error occured while subscribing the user") . $nomeCognome . Module::tHtml(
+                                'amosorganizzazioni',
+                                "to community"
+                        ) . $organizationName
                 );
                 return $this->redirect($defaultAction);
             }
@@ -1009,8 +993,7 @@ class ProfiloController extends base\ProfiloController
      * @param $userId
      * @return \yii\web\Response
      */
-    public function actionAcceptUser($profiloId, $userId)
-    {
+    public function actionAcceptUser($profiloId, $userId) {
         return $this->redirect($this->acceptOrRejectUser($profiloId, $userId, true));
     }
 
@@ -1021,8 +1004,7 @@ class ProfiloController extends base\ProfiloController
      * @param int $userId
      * @return \yii\web\Response
      */
-    public function actionRejectUser($profiloId, $userId)
-    {
+    public function actionRejectUser($profiloId, $userId) {
         return $this->redirect($this->acceptOrRejectUser($profiloId, $userId, false));
     }
 
@@ -1032,8 +1014,7 @@ class ProfiloController extends base\ProfiloController
      * @param bool $acccept - true if User membership request has been accepted by organization referees, false if rejected
      * @return string
      */
-    private function acceptOrRejectUser($profiloId, $userId, $acccept)
-    {
+    private function acceptOrRejectUser($profiloId, $userId, $acccept) {
         /** @var ProfiloUserMm $profiloUserMm */
         $profiloUserMm = $this->organizzazioniModule->createModel('ProfiloUserMm');
         /** @var ProfiloUserMm $userOrganization */
@@ -1065,25 +1046,25 @@ class ProfiloController extends base\ProfiloController
             }
 
             $emailUtil = new EmailUtility(
-                $retVal['emailType'],
-                $userOrganization->role,
-                $organization,
-                $userProfile->nomeCognome,
-                $retVal['refereeName'],
-                null,
-                $userProfile->user_id
+                    $retVal['emailType'],
+                    $userOrganization->role,
+                    $organization,
+                    $userProfile->nomeCognome,
+                    $retVal['refereeName'],
+                    null,
+                    $userProfile->user_id
             );
             $subject = $emailUtil->getSubject();
             $text = $emailUtil->getText();
             $emailUtil->sendMail(null, $user->email, $subject, $text, [], []);
 
             $message = Module::tHtml(
-                'amosorganizzazioni',
-                $retVal['messagePlaceholder'],
-                [
-                    'nomeCognome' => $nomeCognome,
-                    'organizationName' => $organizationName
-                ]
+                            'amosorganizzazioni',
+                            $retVal['messagePlaceholder'],
+                            [
+                                'nomeCognome' => $nomeCognome,
+                                'organizationName' => $organizationName
+                            ]
             );
             $this->addFlash('success', $message);
         }
@@ -1096,8 +1077,7 @@ class ProfiloController extends base\ProfiloController
      * @param ProfiloUserMm $userOrganization
      * @return array
      */
-    protected function welcomeUserOperations($organization, $userOrganization)
-    {
+    protected function welcomeUserOperations($organization, $userOrganization) {
         $userOrganization->status = $userOrganization::STATUS_ACTIVE;
         $userOrganization->save(false);
         $organization->setCwhAuthAssignments($userOrganization);
@@ -1114,8 +1094,7 @@ class ProfiloController extends base\ProfiloController
      * @param ProfiloUserMm $userOrganization
      * @return array
      */
-    protected function rejectUserOperations($organization, $userOrganization)
-    {
+    protected function rejectUserOperations($organization, $userOrganization) {
         $userOrganization->status = $userOrganization::STATUS_REJECTED;
         $userOrganization->save(false);
         $userOrganization->delete();
@@ -1131,17 +1110,16 @@ class ProfiloController extends base\ProfiloController
      * @param bool $isUpdate
      * @return string
      */
-    public function actionUserNetwork($userId, $isUpdate = false)
-    {
+    public function actionUserNetwork($userId, $isUpdate = false) {
         if (\Yii::$app->request->isAjax) {
             $this->setUpLayout(false);
 
             return $this->render(
-                'user-network',
-                [
-                    'userId' => $userId,
-                    'isUpdate' => $isUpdate
-                ]
+                            'user-network',
+                            [
+                                'userId' => $userId,
+                                'isUpdate' => $isUpdate
+                            ]
             );
         }
         return '';
@@ -1156,58 +1134,97 @@ class ProfiloController extends base\ProfiloController
      * @return string
      * @throws \yii\base\InvalidConfigException
      */
-    public function actionOrganizationEmployees($id, $classname, array $params)
-    {
-
+    public function actionOrganizationEmployees($id, $classname, array $params) {
+        
+        /** @var Record $object */
+        $object = \Yii::createObject($classname);
+        $model = $object->findOne($id);
+        $this->model = $model;
+        
+        $moduleCwh = \Yii::$app->getModule('cwh');
+        if (isset($moduleCwh)) {
+            $moduleCwh->setCwhScopeInSession([
+                'community' => $model->community_id,
+            ],
+                [
+                    'mm_name' => 'community_user_mm',
+                    'entity_id_field' => 'community_id',
+                    'entity_id' => $id
+                ]);
+        }
+        
+        $showAdditionalAssociateButton = $params['showAdditionalAssociateButton'];
+        $viewEmail = $params['viewEmail'];
+        $checkManagerRole = $params['checkManagerRole'];
+        $addPermission = $params['addPermission'];
+        $manageAttributesPermission = $params['manageAttributesPermission'];
+        $forceActionColumns = $params['forceActionColumns'];
+        $actionColumnsTemplate = $params['actionColumnsTemplate'];
+        $viewM2MWidgetGenericSearch = $params['viewM2MWidgetGenericSearch'];
+        $enableModal = $params['enableModal'];
+        $gridId = $params['gridId'];
+        $organizationManagerRoleName = $params['organizationManagerRoleName'];
+        $redirectUrlAfterAssociate = $params['redirectUrlAfterAssociate'];
+        $filterForRole = $params['filterForRole'];
+        $userStatusAssociate = $params['userStatusAssociate'];
+        $isUpdate = (isset($params['isUpdate']) ? $params['isUpdate'] : false);
+        $isUpdate = (strpos(\Yii::$app->request->referrer, 'profilo/update') !== false) ? true : $isUpdate;
         if (\Yii::$app->request->isAjax) {
             $this->setUpLayout(false);
 
-            /** @var Record $object */
-            $object = \Yii::createObject($classname);
-            $model = $object->findOne($id);
-            $showAdditionalAssociateButton = $params['showAdditionalAssociateButton'];
-            $viewEmail = $params['viewEmail'];
-            $checkManagerRole = $params['checkManagerRole'];
-            $addPermission = $params['addPermission'];
-            $manageAttributesPermission = $params['manageAttributesPermission'];
-            $forceActionColumns = $params['forceActionColumns'];
-            $actionColumnsTemplate = $params['actionColumnsTemplate'];
-            $viewM2MWidgetGenericSearch = $params['viewM2MWidgetGenericSearch'];
-            $enableModal = $params['enableModal'];
-            $gridId = $params['gridId'];
-            $organizationManagerRoleName = $params['organizationManagerRoleName'];
-            $redirectUrlAfterAssociate = $params['redirectUrlAfterAssociate'];
-            $filterForRole = $params['filterForRole'];
-            $userStatusAssociate = $params['userStatusAssociate'];
-            $isUpdate = $params['isUpdate'];
-            $isUpdate = (strpos(\Yii::$app->request->referrer, 'profilo/update') !== false) ? true : $isUpdate;
             return $this->render(
-                'organization-employees',
-                [
-                    'model' => $model,
-                    'showRoles' => isset($params['showRoles']) ? $params['showRoles'] : [],
-                    'showAdditionalAssociateButton' => $showAdditionalAssociateButton,
-                    'additionalColumns' => isset($params['additionalColumns']) ? $params['additionalColumns'] : [],
-                    'viewEmail' => $viewEmail,
-                    'checkManagerRole' => $checkManagerRole,
-                    'addPermission' => $addPermission,
-                    'manageAttributesPermission' => $manageAttributesPermission,
-                    'forceActionColumns' => $forceActionColumns,
-                    'actionColumnsTemplate' => $actionColumnsTemplate,
-                    'viewM2MWidgetGenericSearch' => $viewM2MWidgetGenericSearch,
-                    'targetUrlParams' => isset($params['targetUrlParams']) ? $params['targetUrlParams'] : [],
-                    'enableModal' => $enableModal,
-                    'gridId' => $gridId,
-                    'organizationManagerRoleName' => $organizationManagerRoleName,
-                    'redirectUrlAfterAssociate' => $redirectUrlAfterAssociate,
-                    'filterForRole' => $filterForRole,
-                    'userStatusAssociate' => $userStatusAssociate,
-                    'isUpdate' => $isUpdate
-
-            ]
+                            'organization-employees',
+                            [
+                                'model' => $model,
+                                'showRoles' => isset($params['showRoles']) ? $params['showRoles'] : [],
+                                'showAdditionalAssociateButton' => $showAdditionalAssociateButton,
+                                'additionalColumns' => isset($params['additionalColumns']) ? $params['additionalColumns'] : [],
+                                'viewEmail' => $viewEmail,
+                                'checkManagerRole' => $checkManagerRole,
+                                'addPermission' => $addPermission,
+                                'manageAttributesPermission' => $manageAttributesPermission,
+                                'forceActionColumns' => $forceActionColumns,
+                                'actionColumnsTemplate' => $actionColumnsTemplate,
+                                'viewM2MWidgetGenericSearch' => $viewM2MWidgetGenericSearch,
+                                'targetUrlParams' => isset($params['targetUrlParams']) ? $params['targetUrlParams'] : [],
+                                'enableModal' => $enableModal,
+                                'gridId' => $gridId,
+                                'organizationManagerRoleName' => $organizationManagerRoleName,
+                                'redirectUrlAfterAssociate' => $redirectUrlAfterAssociate,
+                                'filterForRole' => $filterForRole,
+                                'userStatusAssociate' => $userStatusAssociate,
+                                'isUpdate' => $isUpdate
+                            ]
             );
+        } else {
+            $this->setUpLayout('list');
+
+            $this->view->params['titleSection'] = Module::t('amosorganizzazioni', 'Collaboratori');
+            
+            return $this->render(
+                            'organization-employees-grid',
+                            [
+                                'model' => $model,
+                                'showRoles' => isset($params['showRoles']) ? $params['showRoles'] : [],
+                                'showAdditionalAssociateButton' => $showAdditionalAssociateButton,
+                                'additionalColumns' => isset($params['additionalColumns']) ? $params['additionalColumns'] : [],
+                                'viewEmail' => $viewEmail,
+                                'checkManagerRole' => $checkManagerRole,
+                                'addPermission' => $addPermission,
+                                'manageAttributesPermission' => $manageAttributesPermission,
+                                'forceActionColumns' => $forceActionColumns,
+                                'actionColumnsTemplate' => $actionColumnsTemplate,
+                                'viewM2MWidgetGenericSearch' => $viewM2MWidgetGenericSearch,
+                                'targetUrlParams' => isset($params['targetUrlParams']) ? $params['targetUrlParams'] : [],
+                                'enableModal' => $enableModal,
+                                'gridId' => $gridId,
+                                'organizationManagerRoleName' => $organizationManagerRoleName,
+                                'redirectUrlAfterAssociate' => $redirectUrlAfterAssociate,
+                                'filterForRole' => $filterForRole,
+                                'userStatusAssociate' => $userStatusAssociate,
+                                'isUpdate' => $isUpdate
+            ]);
         }
-        return null;
     }
 
     /**
@@ -1215,8 +1232,7 @@ class ProfiloController extends base\ProfiloController
      * @param int $userId
      * @throws \yii\web\NotFoundHttpException
      */
-    public function actionChangeUserRoleArea($profiloId, $userId)
-    {
+    public function actionChangeUserRoleArea($profiloId, $userId) {
         /** @var ProfiloUserMm $profiloUserMm */
         $profiloUserMm = $this->organizzazioniModule->createModel('ProfiloUserMm');
         $profiloUserMm = $profiloUserMm::findOne(['profilo_id' => $profiloId, 'user_id' => $userId]);
@@ -1239,8 +1255,8 @@ class ProfiloController extends base\ProfiloController
                             $profiloName = $this->model->name;
                         }
                         $message = "'" . $userProfile->nomeCognome . "' " . Module::tHtml('amosorganizzazioni', 'is now') .
-                            " " . $profiloUserMm->userProfileRole->name . " " .
-                            Module::tHtml('amosorganizzazioni', 'of') . " '" . $profiloName . "'";
+                                " " . $profiloUserMm->userProfileRole->name . " " .
+                                Module::tHtml('amosorganizzazioni', 'of') . " '" . $profiloName . "'";
                         $this->addFlash('success', $message);
                     }
                 }
@@ -1256,13 +1272,12 @@ class ProfiloController extends base\ProfiloController
      * @throws \yii\base\InvalidConfigException
      * @throws \yii\web\NotFoundHttpException
      */
-    public function actionCreateCommunity($id = null)
-    {
+    public function actionCreateCommunity($id = null) {
         Url::remember();
 
         /** @var Profilo $model */
         $model = $this->findModel($id);
-        $model->createCommunityOrganizzazione();
+        $model->createCommunityOrganizzazione($this->module->communityType);
 
         return $this->redirect($model->getFullViewUrl());
     }
@@ -1271,8 +1286,7 @@ class ProfiloController extends base\ProfiloController
      * @param string|null $currentView
      * @return string
      */
-    public function actionProfiloToPublish($currentView = null)
-    {
+    public function actionProfiloToPublish($currentView = null) {
         if (!$this->organizzazioniModule->enableWorkflow) {
             return $this->redirect(['/organizzazioni/profilo/index']);
         }
@@ -1294,8 +1308,7 @@ class ProfiloController extends base\ProfiloController
      * @param string $pageTitle
      * @return string
      */
-    protected function baseListsAction($pageTitle)
-    {
+    protected function baseListsAction($pageTitle) {
         Url::remember();
         $this->setTitleAndBreadcrumbs($pageTitle);
         $this->setListViewsParams();
@@ -1314,8 +1327,7 @@ class ProfiloController extends base\ProfiloController
      * Used for set page title and breadcrumbs.
      * @param string $organizzazioniPageTitle
      */
-    protected function setTitleAndBreadcrumbs($organizzazioniPageTitle)
-    {
+    protected function setTitleAndBreadcrumbs($organizzazioniPageTitle) {
         $this->setNetworkDashboardBreadcrumb();
         Yii::$app->session->set('previousTitle', $organizzazioniPageTitle);
         Yii::$app->session->set('previousUrl', Url::previous());
@@ -1323,8 +1335,7 @@ class ProfiloController extends base\ProfiloController
         Yii::$app->view->params['breadcrumbs'][] = ['label' => $organizzazioniPageTitle];
     }
 
-    public function setNetworkDashboardBreadcrumb()
-    {
+    public function setNetworkDashboardBreadcrumb() {
         /** @var \open20\amos\cwh\AmosCwh $moduleCwh */
         $moduleCwh = Yii::$app->getModule('cwh');
         $scope = NULL;
@@ -1342,8 +1353,7 @@ class ProfiloController extends base\ProfiloController
         }
     }
 
-    protected function setListViewsParams()
-    {
+    protected function setListViewsParams() {
         $this->setCreateNewBtnLabel();
         $this->setUpLayout('list');
         Yii::$app->session->set(Module::beginCreateNewSessionKey(), Url::previous());
@@ -1353,8 +1363,7 @@ class ProfiloController extends base\ProfiloController
     /**
      * Set a view param used in \open20\amos\core\forms\CreateNewButtonWidget
      */
-    private function setCreateNewBtnLabel()
-    {
+    private function setCreateNewBtnLabel() {
         Yii::$app->view->params['createNewBtnParams'] = [
             'createNewBtnLabel' => Module::t('amosorganizzazioni', '#add_organization'),
             'urlCreateNew' => '/organizzazioni/profilo/create'
@@ -1366,8 +1375,7 @@ class ProfiloController extends base\ProfiloController
      * @return \yii\web\Response
      * @throws \yii\web\NotFoundHttpException
      */
-    public function actionRejectProfilo($id)
-    {
+    public function actionRejectProfilo($id) {
         if (!$this->organizzazioniModule->enableWorkflow) {
             Yii::$app->session->addFlash('danger', Module::t('amosorganizzazioni', '#workflow_disabled'));
             return $this->redirect(Url::previous());
@@ -1380,8 +1388,8 @@ class ProfiloController extends base\ProfiloController
                 Yii::$app->session->addFlash('success', Module::t('amosorganizzazioni', 'Organizzazione respita!'));
             } else {
                 Yii::$app->session->addFlash(
-                    'danger',
-                    Module::t('amosorganizzazioni', 'Errore durante il rifiuto dell\'organizzazione')
+                        'danger',
+                        Module::t('amosorganizzazioni', 'Errore durante il rifiuto dell\'organizzazione')
                 );
             }
         } catch (WorkflowException $e) {
@@ -1395,12 +1403,10 @@ class ProfiloController extends base\ProfiloController
     /**
      *
      */
-    public function actionMyOrganizations()
-    {
+    public function actionMyOrganizations() {
         Url::remember();
         Yii::$app->view->params['textHelp']['filename'] = 'organizzazioni_dashboard_description';
         $this->setDataProvider($this->modelSearch->searchMyOrganizations(Yii::$app->request->getQueryParams()));
-
 
         if ($this->organizzazioniModule->enableManageLinks) {
             $labelLinkAll = Module::t('amosorganizzazioni', 'Tutte le organizzazioni');
@@ -1414,31 +1420,28 @@ class ProfiloController extends base\ProfiloController
 
         $this->setImportButton();
 
-
         $this->setUpLayout('list');
         return $this->render(
-            'index',
-            [
-                'dataProvider' => $this->getDataProvider(),
-                'model' => $this->getModelSearch(),
-                'currentView' => $this->getCurrentView(),
-                'availableViews' => $this->getAvailableViews(),
-                'url' => ($this->url) ? $this->url : null,
-                'parametro' => ($this->parametro) ? $this->parametro : null,
-                'moduleName' => ($this->moduleName) ? $this->moduleName : null,
-                'contextModelId' => ($this->contextModelId) ? $this->contextModelId : null,
-            ]
+                        'index',
+                        [
+                            'dataProvider' => $this->getDataProvider(),
+                            'model' => $this->getModelSearch(),
+                            'currentView' => $this->getCurrentView(),
+                            'availableViews' => $this->getAvailableViews(),
+                            'url' => ($this->url) ? $this->url : null,
+                            'parametro' => ($this->parametro) ? $this->parametro : null,
+                            'moduleName' => ($this->moduleName) ? $this->moduleName : null,
+                            'contextModelId' => ($this->contextModelId) ? $this->contextModelId : null,
+                        ]
         );
     }
-
 
     /**
      * @param int $id
      * @return \yii\web\Response
      * @throws \yii\web\NotFoundHttpException
      */
-    public function actionValidateProfilo($id)
-    {
+    public function actionValidateProfilo($id) {
         if (!$this->organizzazioniModule->enableWorkflow) {
             Yii::$app->session->addFlash('danger', Module::t('amosorganizzazioni', '#workflow_disabled'));
             return $this->redirect(Url::previous());
@@ -1452,8 +1455,8 @@ class ProfiloController extends base\ProfiloController
                 Yii::$app->session->addFlash('success', Module::t('amosorganizzazioni', 'Organizzazione validata!'));
             } else {
                 Yii::$app->session->addFlash(
-                    'danger',
-                    Module::t('amosorganizzazioni', 'Errore durante la validzione dell\'organizzazione')
+                        'danger',
+                        Module::t('amosorganizzazioni', 'Errore durante la validzione dell\'organizzazione')
                 );
             }
         } catch (WorkflowException $e) {
@@ -1464,13 +1467,11 @@ class ProfiloController extends base\ProfiloController
         return $this->redirect(Url::previous());
     }
 
-
     /**
      *
      * @return array
      */
-    public static function getManageLinks()
-    {
+    public static function getManageLinks() {
         $links = [];
 
         $module = \Yii::$app->getModule('organizzazioni');
@@ -1493,4 +1494,42 @@ class ProfiloController extends base\ProfiloController
         return $links;
     }
 
+    /**
+     * @return array|Comment
+     * @throws CommentsException
+     * @throws InvalidConfigException
+     */
+    public function actionCreateService($profilo_id) {
+        $this->setUpLayout('form');
+        $profilo = Profilo::findOne($profilo_id);
+        if (empty($profilo)) {
+            return $this->goBack();
+        }
+        $model = new \open20\amos\organizzazioni\models\ProfiloServices();
+        $model->profilo_id = $profilo_id;
+
+        if (\Yii::$app->request->isPost) {
+            $post = \Yii::$app->request->post();
+            if ($model->load($post) && $model->validate() && $model->save()) {
+                return $this->redirect(['update-service', 'id' => $model->id]);
+            }
+        }
+
+        return $this->render('_formService', ['model' => $model]);
+    }
+
+    public function actionUpdateService($id) {
+        $this->setUpLayout('form');
+
+        $model = \open20\amos\organizzazioni\models\ProfiloServices::findOne($id);
+
+        if (\Yii::$app->request->isPost) {
+            $post = \Yii::$app->request->post();
+            if ($model->load($post) && $model->validate() && $model->save()) {
+                return $this->redirect(['update-service', 'id' => $model->id]);
+            }
+        }
+
+        return $this->render('_formService', ['model' => $model]);
+    }
 }

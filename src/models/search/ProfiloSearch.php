@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Aria S.p.A.
  * OPEN 2.0
@@ -20,29 +21,133 @@ use open20\amos\core\record\CmsField;
  * ProfiloSearch represents the model behind the search form about `open20\amos\organizzazioni\models\Profilo`.
  * @package open20\amos\organizzazioni\models\search
  */
-class ProfiloSearch extends Profilo implements SearchModelInterface, CmsModelInterface
-{
+class ProfiloSearch extends Profilo implements SearchModelInterface, CmsModelInterface {
+
     public $isSearch = true;
 
     /**
      * @inheritdoc
      */
-    public function rules()
-    {
+    public function rules() {
         return [
             [[
-                'name',
-                'partita_iva',
-                'istat_code',
-            ], 'safe'],
+            'name',
+            'partita_iva',
+            'istat_code',
+                ], 'safe'],
         ];
+    }
+
+    public function buildQuery($params, $queryType, $onlyDrafts = false) {
+        $validByScopeIgnoreStatus = false;
+        $validByScopeIgnoreDates = false;
+        if (isset($params['validByScopeIgnoreStatus'])) {
+            $validByScopeIgnoreStatus = $params['validByScopeIgnoreStatus'];
+            unset($params['validByScopeIgnoreStatus']);
+        }
+
+        if (isset($params['validByScopeIgnoreDates'])) {
+            $validByScopeIgnoreDates = $params['validByScopeIgnoreDates'];
+            unset($params['validByScopeIgnoreDates']);
+        }
+
+        $query = $this->baseSearch($params);
+
+        $classname = $this->modelClassName;
+        $moduleCwh = \Yii::$app->getModule('cwh');
+        $cwhActiveQuery = null;
+
+        $isSetCwh = !is_null($moduleCwh) && in_array($classname, $moduleCwh->modelsEnabled);
+
+        if ($isSetCwh) {
+            /** @var \open20\amos\cwh\AmosCwh $moduleCwh */
+            $moduleCwh->setCwhScopeFromSession();
+            $cwhActiveQuery = new \open20\amos\cwh\query\CwhActiveQuery(
+                    $classname,
+                    [
+                'queryBase' => $query,
+                'bypassScope' => $this->getBypassScope()
+                    ]
+            );
+            $cwhActiveQuery->validByScopeIgnoreStatus = $validByScopeIgnoreStatus;
+            $cwhActiveQuery->validByScopeIgnoreDates = $validByScopeIgnoreDates;
+        }
+
+        $isLogged = !\Yii::$app->user->isGuest;
+
+        $module = \Yii::$app->getModule('organizzazioni');
+
+        switch ($queryType) {
+            case 'created-by':
+                if ($isSetCwh) {
+                    $query = $cwhActiveQuery->getQueryCwhOwn();
+                } else {
+                    $query->andFilterWhere([
+                        static::tableName() . '.created_by' => Yii::$app->user->id
+                    ]);
+                }
+                if ($onlyDrafts) {
+                    if ($module->enableWorkflow) {
+                        $query->andWhere([
+                            static::tableName() . '.status' => $this->getDraftStatus()
+                        ]);
+                    }
+                }
+                break;
+            case 'all':
+                if ($isSetCwh && $isLogged) {
+                    $query = $cwhActiveQuery->getQueryCwhAll(null, null, true);
+                } else {
+                    if ($module->enableWorkflow) {
+                        $query->andWhere([
+                            static::tableName() . '.status' => $this->getValidatedStatus()
+                        ]);
+                    }
+                    $this->getSearchQueryCwhDisabled($query);
+                }
+                break;
+            case'to-validate':
+                if ($isSetCwh) {
+                    $query = $cwhActiveQuery->getQueryCwhToValidate();
+                } else {
+                    if ($module->enableWorkflow) {
+                        $query->andWhere([
+                            static::tableName() . '.status' => $this->getToValidateStatus()
+                        ]);
+                    }
+                    $this->getSearchQueryCwhDisabled($query);
+                }
+                break;
+            case 'own-interest':
+                if ($isSetCwh) {
+                    $query = $cwhActiveQuery->getQueryCwhOwnInterest();
+                } else {
+                    if ($module->enableWorkflow) {
+                        $query->andWhere([
+                            static::tableName() . '.status' => $this->getValidatedStatus()
+                        ]);
+                    }
+                    $this->getSearchQueryCwhDisabled($query);
+                }
+
+                break;
+            case 'admin-scope':
+                if ($isSetCwh) {
+                    $cwhActiveQuery->joinPublication();
+                    $cwhActiveQuery->filterByScope($query);
+                }
+                break;
+        }
+
+        $query = $this->additionalQueryTypes($query, $queryType, $cwhActiveQuery);
+//pr($query->createCommand()->rawSql);die;
+        return $query;
     }
 
     /**
      * @inheritdoc
      */
-    public function baseSearch($params)
-    {
+    public function baseSearch($params) {
         //init the default search values
         $this->initOrderVars();
 
@@ -52,14 +157,15 @@ class ProfiloSearch extends Profilo implements SearchModelInterface, CmsModelInt
         /** @var Profilo $className */
         $className = $this->organizzazioniModule->model('Profilo');
 
-        return $className::find()->distinct();
+        $query = $className::find()->distinct();
+
+        return $query;
     }
 
     /**
      * @inheritdoc
      */
-    public function searchFieldsLike()
-    {
+    public function searchFieldsLike() {
         return [
             'name',
             'partita_iva',
@@ -70,8 +176,7 @@ class ProfiloSearch extends Profilo implements SearchModelInterface, CmsModelInt
     /**
      * @inheritdoc
      */
-    public function searchFieldsGlobalSearch()
-    {
+    public function searchFieldsGlobalSearch() {
         return [
             'name',
             'partita_iva',
@@ -82,8 +187,7 @@ class ProfiloSearch extends Profilo implements SearchModelInterface, CmsModelInt
     /**
      * @inheritdoc
      */
-    public function filterValidated($query)
-    {
+    public function filterValidated($query) {
         $module = \Yii::$app->getModule('organizzazioni');
         if ($module->enableWorkflow) {
             $query->andWhere([static::tableName() . '.status' => Profilo::PROFILO_WORKFLOW_STATUS_VALIDATED]);
@@ -96,8 +200,7 @@ class ProfiloSearch extends Profilo implements SearchModelInterface, CmsModelInt
      * @return \yii\data\ActiveDataProvider|\yii\data\BaseDataProvider
      * @throws \yii\base\InvalidConfigException
      */
-    public function searchToValidateProfilo($params, $limit = null)
-    {
+    public function searchToValidateProfilo($params, $limit = null) {
         return $this->search($params, 'to-validate', $limit);
     }
 
@@ -109,8 +212,7 @@ class ProfiloSearch extends Profilo implements SearchModelInterface, CmsModelInt
      * @return \yii\data\ActiveDataProvider|\yii\data\BaseDataProvider
      * @throws \yii\base\InvalidConfigException
      */
-    public function searchMyOrganizations($params, $limit = null, $onlyActiveStatus = false)
-    {
+    public function searchMyOrganizations($params, $limit = null, $onlyActiveStatus = false) {
         $dataProvider = $this->search($params, 'own-interest');
         return $dataProvider;
     }
@@ -121,9 +223,9 @@ class ProfiloSearch extends Profilo implements SearchModelInterface, CmsModelInt
      * @return \open20\amos\core\interfaces\ActiveDataProvider|\yii\data\ActiveDataProvider|\yii\data\BaseDataProvider
      * @throws \yii\base\InvalidConfigException
      */
-    public function cmsSearch($params, $limit = null)
-    {
+    public function cmsSearch($params, $limit = null) {
         $dataProvider = $this->search($params, 'all', $limit);
+        // print_r($dataProvider->query->createCommand()->rawSql);die;
         return $dataProvider;
     }
 
@@ -133,33 +235,29 @@ class ProfiloSearch extends Profilo implements SearchModelInterface, CmsModelInt
      * @return \open20\amos\core\interfaces\ActiveDataProvider|\yii\data\ActiveDataProvider|\yii\data\BaseDataProvider
      * @throws \yii\base\InvalidConfigException
      */
-    public function cmsMyOrganizationsSearch($params, $limit = null)
-    {
+    public function cmsMyOrganizationsSearch($params, $limit = null) {
         $dataProvider = $this->search($params, 'own-interest', $limit);
         return $dataProvider;
     }
 
-
     /**
      * @inheritdoc
      */
-    public function cmsViewFields()
-    {
+    public function cmsViewFields() {
         $viewFields = [];
         array_push($viewFields, new CmsField("name", "TEXT", 'amosorganizzazioni', $this->attributeLabels()["name"]));
         array_push($viewFields,
-            new CmsField("presentazione_della_organizzaz", "TEXT", 'amosorganizzazioni',
-                $this->attributeLabels()['presentazione_della_organizzaz']));
+                new CmsField("presentazione_della_organizzaz", "TEXT", 'amosorganizzazioni',
+                        $this->attributeLabels()['presentazione_della_organizzaz']));
         array_push($viewFields,
-            new CmsField("modelImage", "IMAGE", 'amosorganizzazioni', $this->attributeLabels()['modelImage']));
+                new CmsField("modelImage", "IMAGE", 'amosorganizzazioni', $this->attributeLabels()['modelImage']));
         return $viewFields;
     }
 
     /**
      * @inheritdoc
      */
-    public function cmsSearchFields()
-    {
+    public function cmsSearchFields() {
         $searchFields = [];
 
         array_push($searchFields, new CmsField("name", "TEXT"));
@@ -171,8 +269,7 @@ class ProfiloSearch extends Profilo implements SearchModelInterface, CmsModelInt
     /**
      * @inheritdoc
      */
-    public function cmsIsVisible($id)
-    {
+    public function cmsIsVisible($id) {
         $retValue = true;
         return $retValue;
     }
