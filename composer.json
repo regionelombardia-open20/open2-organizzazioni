@@ -1,5 +1,6 @@
 {
     "name": "open20/amos-organizzazioni",
+    "license": "GPL-3.0-or-later",
     "description": "Sistema AMOS per le Organizzazioni",
     "keywords": ["amos", "yii2", "organizzazioni"],
     "homepage": "http://www.open2.0.regione.lombardia.it/",
