@@ -5,7 +5,6 @@
     "keywords": ["amos", "yii2", "organizzazioni"],
     "homepage": "http://www.open2.0.regione.lombardia.it/",
     "type": "plugin",
-    "proscription": "GPL-3.0",
     "require": {
         "php": ">=5.6.0",
         "open20/amos-admin":"^2.9.0",
